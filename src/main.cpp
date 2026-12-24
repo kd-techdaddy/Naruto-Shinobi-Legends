@@ -25,7 +25,6 @@ static void fillRect(u16* screen, int x, int y, int w, int h, u16 color)
 
 static bool overlapsObstacle(int spriteX, int spriteY)
 {
-    // Narrow body hitbox centered inside the 32x32 artwork.
     const int x = spriteX + 9;
     const int y = spriteY + 12;
     const int playerW = 14;
@@ -36,6 +35,21 @@ static bool overlapsObstacle(int spriteX, int spriteY)
             y < o.y + o.h && y + playerH > o.y) return true;
     }
     return false;
+}
+
+static bool overlapsEnemy(int spriteX, int spriteY, int enemyX, int enemyY)
+{
+    // Match Naruto's body hitbox against the visible enemy body.
+    const int playerLeft = spriteX + 9;
+    const int playerTop = spriteY + 12;
+    const int playerRight = playerLeft + 14;
+    const int playerBottom = playerTop + 16;
+    const int enemyLeft = enemyX + 2;
+    const int enemyTop = enemyY + 2;
+    const int enemyRight = enemyX + 17;
+    const int enemyBottom = enemyY + 25;
+    return playerLeft < enemyRight && playerRight > enemyLeft &&
+           playerTop < enemyBottom && playerBottom > enemyTop;
 }
 
 static void drawObstacle(u16* screen, const Obstacle& o, bool isLog)
@@ -64,7 +78,6 @@ static void drawBattlefield(u16* screen)
 
 static void drawEnemy(u16* screen, int x, int y)
 {
-    // Temporary enemy-ninja placeholder; replaced with a proper sprite later.
     fillRect(screen, x + 3, y + 5, 12, 17, RGB5(2, 3, 5));
     fillRect(screen, x + 5, y + 2, 8, 7, RGB5(18, 18, 20));
     fillRect(screen, x + 6, y + 4, 6, 3, RGB5(25, 22, 18));
@@ -87,7 +100,6 @@ static void drawEncounterScreen(u16* screen)
     fillRect(screen, 16, 22, 208, 4, RGB5(25, 19, 6));
     fillRect(screen, 24, 48, 70, 5, RGB5(31, 13, 2));
     fillRect(screen, 146, 48, 70, 5, RGB5(17, 18, 21));
-    // Versus marker and simple health-bar placeholders.
     fillRect(screen, 112, 64, 16, 16, RGB5(31, 25, 5));
     fillRect(screen, 24, 112, 84, 6, RGB5(4, 24, 8));
     fillRect(screen, 132, 112, 84, 6, RGB5(24, 4, 4));
@@ -100,7 +112,7 @@ static void drawNaruto(u16* screen, int x, int y, int frame)
     for (int py = 0; py < 32; ++py) {
         for (int px = 0; px < 32; ++px) {
             const u8 colorIndex = pixels[py * 32 + px];
-            if (colorIndex == 0) continue; // Transparent background.
+            if (colorIndex == 0) continue;
             const int screenX = x + px;
             const int screenY = y + py;
             if (screenX < 0 || screenX >= SCREEN_WIDTH ||
@@ -121,7 +133,7 @@ int main()
     int playerY = 64;
     int walkTimer = 0;
     int walkFrame = 1;
-    int facing = 0; // 0 down, 1 left, 2 right, 3 up.
+    int facing = 0;
     const int enemyX = 190;
     const int enemyY = 66;
     bool inEncounter = false;
@@ -143,21 +155,22 @@ int main()
             drawEncounterScreen(screen);
             continue;
         }
-        int nextX = playerX;
-        int nextY = playerY;
 
+        int nextX = playerX;
         if (keys & KEY_LEFT)  { --nextX; facing = 1; }
         if (keys & KEY_RIGHT) { ++nextX; facing = 2; }
         if (nextX < 0) nextX = 0;
         if (nextX > SCREEN_WIDTH - 32) nextX = SCREEN_WIDTH - 32;
-        if (!overlapsObstacle(nextX, playerY)) playerX = nextX;
+        if (!overlapsObstacle(nextX, playerY) &&
+            !overlapsEnemy(nextX, playerY, enemyX, enemyY)) playerX = nextX;
 
-        nextY = playerY;
+        int nextY = playerY;
         if (keys & KEY_UP)   { --nextY; facing = 3; }
         if (keys & KEY_DOWN) { ++nextY; facing = 0; }
         if (nextY < 0) nextY = 0;
         if (nextY > SCREEN_HEIGHT - 32) nextY = SCREEN_HEIGHT - 32;
-        if (!overlapsObstacle(playerX, nextY)) playerY = nextY;
+        if (!overlapsObstacle(playerX, nextY) &&
+            !overlapsEnemy(playerX, nextY, enemyX, enemyY)) playerY = nextY;
 
         const bool moving = (keys & (KEY_LEFT | KEY_RIGHT | KEY_UP | KEY_DOWN)) != 0;
         if (moving) {
@@ -174,9 +187,8 @@ int main()
         VBlankIntrWait();
         drawBattlefield(screen);
         drawEnemy(screen, enemyX, enemyY);
-        if (enemyNearby(playerX, playerY, enemyX, enemyY)) {
+        if (enemyNearby(playerX, playerY, enemyX, enemyY))
             fillRect(screen, enemyX + 7, enemyY - 5, 4, 3, RGB5(31, 25, 3));
-        }
         drawNaruto(screen, playerX, playerY, frame);
     }
     return 0;
