@@ -122,10 +122,27 @@ int main()
     int walkTimer = 0;
     int walkFrame = 1;
     int facing = 0; // 0 down, 1 left, 2 right, 3 up.
+    const int enemyX = 190;
+    const int enemyY = 66;
+    bool inEncounter = false;
 
     while (true) {
         scanKeys();
         const u16 keys = keysHeld();
+        const u16 pressed = keysDown();
+
+        if (inEncounter) {
+            if (pressed & KEY_B) inEncounter = false;
+            VBlankIntrWait();
+            drawEncounterScreen(screen);
+            continue;
+        }
+        if (enemyNearby(playerX, playerY, enemyX, enemyY) && (pressed & KEY_A)) {
+            inEncounter = true;
+            VBlankIntrWait();
+            drawEncounterScreen(screen);
+            continue;
+        }
         int nextX = playerX;
         int nextY = playerY;
 
@@ -156,6 +173,10 @@ int main()
         const int frame = facing * 3 + walkFrame;
         VBlankIntrWait();
         drawBattlefield(screen);
+        drawEnemy(screen, enemyX, enemyY);
+        if (enemyNearby(playerX, playerY, enemyX, enemyY)) {
+            fillRect(screen, enemyX + 7, enemyY - 5, 4, 3, RGB5(31, 25, 3));
+        }
         drawNaruto(screen, playerX, playerY, frame);
     }
     return 0;
