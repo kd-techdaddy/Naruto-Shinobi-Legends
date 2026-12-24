@@ -1,7 +1,7 @@
 #include <gba.h>
 #include "naruto_sprite.h"
 
-// Naruto: Shinobi Legends - real 32x32 Naruto sprite, movement and collision.
+// Naruto: Shinobi Legends - exploration, collision, and first enemy encounter.
 
 struct Obstacle { int x; int y; int w; int h; };
 
@@ -60,6 +60,38 @@ static void drawBattlefield(u16* screen)
     fillRect(screen, 0, 76, SCREEN_WIDTH, 8, RGB5(13, 10, 5));
     for (int i = 0; i < obstacleCount; ++i)
         drawObstacle(screen, obstacles[i], i == 1);
+}
+
+static void drawEnemy(u16* screen, int x, int y)
+{
+    // Temporary enemy-ninja placeholder; replaced with a proper sprite later.
+    fillRect(screen, x + 3, y + 5, 12, 17, RGB5(2, 3, 5));
+    fillRect(screen, x + 5, y + 2, 8, 7, RGB5(18, 18, 20));
+    fillRect(screen, x + 6, y + 4, 6, 3, RGB5(25, 22, 18));
+    fillRect(screen, x + 4, y + 10, 10, 8, RGB5(8, 13, 19));
+    fillRect(screen, x + 2, y + 21, 5, 4, RGB5(2, 3, 5));
+    fillRect(screen, x + 11, y + 21, 5, 4, RGB5(2, 3, 5));
+}
+
+static bool enemyNearby(int px, int py, int ex, int ey)
+{
+    const int dx = (px + 16) - (ex + 9);
+    const int dy = (py + 16) - (ey + 12);
+    return dx > -22 && dx < 22 && dy > -22 && dy < 22;
+}
+
+static void drawEncounterScreen(u16* screen)
+{
+    fillRect(screen, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, RGB5(3, 4, 9));
+    fillRect(screen, 12, 18, 216, 124, RGB5(8, 12, 19));
+    fillRect(screen, 16, 22, 208, 4, RGB5(25, 19, 6));
+    fillRect(screen, 24, 48, 70, 5, RGB5(31, 13, 2));
+    fillRect(screen, 146, 48, 70, 5, RGB5(17, 18, 21));
+    // Versus marker and simple health-bar placeholders.
+    fillRect(screen, 112, 64, 16, 16, RGB5(31, 25, 5));
+    fillRect(screen, 24, 112, 84, 6, RGB5(4, 24, 8));
+    fillRect(screen, 132, 112, 84, 6, RGB5(24, 4, 4));
+    fillRect(screen, 16, 134, 208, 3, RGB5(25, 19, 6));
 }
 
 static void drawNaruto(u16* screen, int x, int y, int frame)
