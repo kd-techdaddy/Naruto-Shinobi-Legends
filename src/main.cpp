@@ -1,7 +1,24 @@
 #include <gba.h>
 
-// Naruto: Shinobi Legends - first playable movement test.
-// D-pad moves Naruto around a simple battlefield.
+// Naruto: Shinobi Legends - movement and obstacle collision prototype.
+// D-pad moves Naruto; rocks and a fallen log block his path.
+
+struct Obstacle
+{
+    int x;
+    int y;
+    int w;
+    int h;
+};
+
+static const Obstacle obstacles[] =
+{
+    { 55, 40, 22, 18 },   // Rock on the left side
+    { 151, 96, 38, 10 },  // Fallen log near the bottom-right
+    { 184, 24, 18, 20 }   // Rock near the upper-right
+};
+
+static const int obstacleCount = sizeof(obstacles) / sizeof(obstacles[0]);
 
 static void fillRect(u16* screen, int x, int y, int w, int h, u16 color)
 {
@@ -16,17 +33,57 @@ static void fillRect(u16* screen, int x, int y, int w, int h, u16 color)
     }
 }
 
+static bool overlapsObstacle(int x, int y)
+{
+    const int playerW = 14;
+    const int playerH = 16;
+
+    for (int i = 0; i < obstacleCount; ++i)
+    {
+        const Obstacle& o = obstacles[i];
+
+        if (x < o.x + o.w &&
+            x + playerW > o.x &&
+            y < o.y + o.h &&
+            y + playerH > o.y)
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static void drawObstacle(u16* screen, const Obstacle& o, bool isLog)
+{
+    if (isLog)
+    {
+        fillRect(screen, o.x, o.y + 2, o.w, o.h - 4, RGB5(12, 7, 3));
+        fillRect(screen, o.x + 2, o.y, o.w - 4, o.h, RGB5(19, 11, 5));
+        fillRect(screen, o.x + 5, o.y + 3, o.w - 10, 2, RGB5(24, 15, 7));
+    }
+    else
+    {
+        fillRect(screen, o.x + 3, o.y, o.w - 6, o.h, RGB5(10, 11, 12));
+        fillRect(screen, o.x, o.y + 4, o.w, o.h - 8, RGB5(15, 16, 17));
+        fillRect(screen, o.x + 5, o.y + 3, o.w - 10, 4, RGB5(21, 22, 23));
+    }
+}
+
 static void drawBattlefield(u16* screen)
 {
     fillRect(screen, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, RGB5(5, 12, 6));
 
-    // Simple terrain patches to make movement easy to see.
+    // Grass patches remain walkable.
     fillRect(screen, 18, 22, 52, 28, RGB5(7, 15, 8));
     fillRect(screen, 166, 34, 54, 36, RGB5(7, 15, 8));
     fillRect(screen, 42, 112, 64, 26, RGB5(7, 15, 8));
 
     // A small dirt path through the field.
     fillRect(screen, 0, 76, SCREEN_WIDTH, 8, RGB5(13, 10, 5));
+
+    for (int i = 0; i < obstacleCount; ++i)
+        drawObstacle(screen, obstacles[i], i == 1);
 }
 
 static void drawNaruto(u16* screen, int x, int y)
@@ -67,16 +124,25 @@ int main()
         scanKeys();
         const u16 keys = keysHeld();
 
-        if (keys & KEY_LEFT)  --playerX;
-        if (keys & KEY_RIGHT) ++playerX;
-        if (keys & KEY_UP)    --playerY;
-        if (keys & KEY_DOWN)  ++playerY;
+        // Test horizontal and vertical movement separately so Naruto
+        // can slide along an obstacle instead of getting stuck.
+        int nextX = playerX;
+        int nextY = playerY;
 
-        // Keep the whole character inside the 240 x 160 screen.
-        if (playerX < 0) playerX = 0;
-        if (playerX > SCREEN_WIDTH - 14) playerX = SCREEN_WIDTH - 14;
-        if (playerY < 1) playerY = 1;
-        if (playerY > SCREEN_HEIGHT - 16) playerY = SCREEN_HEIGHT - 16;
+        if (keys & KEY_LEFT)  --nextX;
+        if (keys & KEY_RIGHT) ++nextX;
+        if (nextX < 0) nextX = 0;
+        if (nextX > SCREEN_WIDTH - 14) nextX = SCREEN_WIDTH - 14;
+        if (!overlapsObstacle(nextX, playerY))
+            playerX = nextX;
+
+        nextY = playerY;
+        if (keys & KEY_UP)    --nextY;
+        if (keys & KEY_DOWN)  ++nextY;
+        if (nextY < 1) nextY = 1;
+        if (nextY > SCREEN_HEIGHT - 16) nextY = SCREEN_HEIGHT - 16;
+        if (!overlapsObstacle(playerX, nextY))
+            playerY = nextY;
 
         VBlankIntrWait();
         drawBattlefield(screen);
