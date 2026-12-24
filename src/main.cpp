@@ -106,8 +106,9 @@ static void drawNaruto(u16* screen, int x, int y, int frame)
     }
 }
 
-static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int enemyHP,
-                             bool attackFlash, bool dodging, bool enemyFlash)
+static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int chakra,
+                             int enemyHP, bool attackFlash, bool dodging,
+                             bool enemyFlash, int rasenganTimer)
 {
     fillRect(screen, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, RGB5(5, 7, 13));
     fillRect(screen, 0, 116, SCREEN_WIDTH, 44, RGB5(10, 12, 17));
@@ -123,7 +124,18 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int enemyHP
     if (enemyHP > 0)
         fillRect(screen, 138, 14, (88 * enemyHP) / 100, 5, RGB5(31, 7, 5));
 
+    // Blue chakra meter beneath Naruto's health bar.
+    fillRect(screen, 12, 24, 92, 7, RGB5(2, 3, 4));
+    if (chakra > 0)
+        fillRect(screen, 14, 26, (88 * chakra) / 100, 3, RGB5(7, 17, 31));
+
     drawNaruto(screen, narutoX, 78, 2 * 3 + 1);
+    if (rasenganTimer > 0) {
+        const int orbX = narutoX + 31 + (10 - rasenganTimer) * 7;
+        fillRect(screen, orbX, 86, 13, 13, RGB5(8, 20, 31));
+        fillRect(screen, orbX + 3, 83, 7, 19, RGB5(17, 27, 31));
+        fillRect(screen, orbX + 4, 88, 5, 5, RGB5(31, 31, 31));
+    }
     drawEnemy(screen, 178, 78);
     if (attackFlash)
         fillRect(screen, narutoX + 29, 91, 15, 8, RGB5(31, 25, 8));
@@ -159,7 +171,10 @@ int main()
 
     int battleNarutoX = 28;
     int playerHP = 100;
+    int chakra = 100;
+    int chakraRegenTimer = 0;
     int enemyHP = 100;
+    int rasenganTimer = 0;
     int attackCooldown = 0;
     int dodgeCooldown = 0;
     int enemyAttackTimer = 75;
@@ -178,6 +193,11 @@ int main()
             if (attackFlashTimer > 0) --attackFlashTimer;
             if (dodgeFlashTimer > 0) --dodgeFlashTimer;
             if (enemyAttackFlashTimer > 0) --enemyAttackFlashTimer;
+            if (rasenganTimer > 0) --rasenganTimer;
+            if (++chakraRegenTimer >= 4) {
+                chakraRegenTimer = 0;
+                if (chakra < 100) ++chakra;
+            }
 
             if ((pressed & KEY_B) && dodgeCooldown == 0 &&
                 enemyHP > 0 && playerHP > 0) {
@@ -203,6 +223,14 @@ int main()
                     attackFlashTimer = 6;
                 }
 
+                // L launches a ranged Rasengan, consuming 35 chakra.
+                if ((pressed & KEY_L) && chakra >= 35 && rasenganTimer == 0) {
+                    chakra -= 35;
+                    rasenganTimer = 10;
+                    enemyHP -= 40;
+                    if (enemyHP < 0) enemyHP = 0;
+                }
+
                 // The enemy strikes periodically. A well-timed B dodge avoids damage.
                 if (enemyAttackTimer > 0) --enemyAttackTimer;
                 if (enemyAttackTimer == 0) {
@@ -218,9 +246,9 @@ int main()
             }
 
             VBlankIntrWait();
-            drawBattleScreen(screen, battleNarutoX, playerHP, enemyHP,
+            drawBattleScreen(screen, battleNarutoX, playerHP, chakra, enemyHP,
                              attackFlashTimer > 0, dodgeFlashTimer > 0,
-                             enemyAttackFlashTimer > 0);
+                             enemyAttackFlashTimer > 0, rasenganTimer);
             continue;
         }
 
@@ -228,7 +256,10 @@ int main()
             inBattle = true;
             battleNarutoX = 28;
             playerHP = 100;
+            chakra = 100;
+            chakraRegenTimer = 0;
             enemyHP = 100;
+            rasenganTimer = 0;
             attackCooldown = 0;
             dodgeCooldown = 0;
             enemyAttackTimer = 75;
@@ -236,8 +267,8 @@ int main()
             attackFlashTimer = 0;
             dodgeFlashTimer = 0;
             VBlankIntrWait();
-            drawBattleScreen(screen, battleNarutoX, playerHP, enemyHP,
-                             false, false, false);
+            drawBattleScreen(screen, battleNarutoX, playerHP, chakra, enemyHP,
+                             false, false, false, 0);
             continue;
         }
 
