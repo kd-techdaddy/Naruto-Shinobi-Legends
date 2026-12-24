@@ -106,8 +106,8 @@ static void drawNaruto(u16* screen, int x, int y, int frame)
     }
 }
 
-static void drawBattleScreen(u16* screen, int narutoX, int enemyHP,
-                             bool attackFlash, bool dodging)
+static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int enemyHP,
+                             bool attackFlash, bool dodging, bool enemyFlash)
 {
     fillRect(screen, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, RGB5(5, 7, 13));
     fillRect(screen, 0, 116, SCREEN_WIDTH, 44, RGB5(10, 12, 17));
@@ -116,7 +116,8 @@ static void drawBattleScreen(u16* screen, int narutoX, int enemyHP,
     // Health bars: green for Naruto, red for the enemy.
     fillRect(screen, 12, 12, 92, 9, RGB5(2, 3, 4));
     fillRect(screen, 14, 14, 88, 5, RGB5(3, 23, 8));
-    fillRect(screen, 14, 14, 88, 5, RGB5(8, 29, 12));
+    if (playerHP > 0)
+        fillRect(screen, 14, 14, (88 * playerHP) / 100, 5, RGB5(8, 29, 12));
     fillRect(screen, 136, 12, 92, 9, RGB5(2, 3, 4));
     fillRect(screen, 138, 14, 88, 5, RGB5(25, 3, 3));
     if (enemyHP > 0)
@@ -128,10 +129,15 @@ static void drawBattleScreen(u16* screen, int narutoX, int enemyHP,
         fillRect(screen, narutoX + 29, 91, 15, 8, RGB5(31, 25, 8));
     if (dodging)
         fillRect(screen, narutoX + 3, 108, 24, 2, RGB5(10, 18, 31));
+    if (enemyFlash)
+        fillRect(screen, narutoX + 30, 83, 12, 18, RGB5(31, 5, 4));
 
     if (enemyHP <= 0) {
         fillRect(screen, 78, 48, 84, 16, RGB5(4, 22, 8));
         fillRect(screen, 82, 52, 76, 8, RGB5(12, 31, 14));
+    } else if (playerHP <= 0) {
+        fillRect(screen, 78, 48, 84, 16, RGB5(22, 4, 4));
+        fillRect(screen, 82, 52, 76, 8, RGB5(31, 8, 8));
     }
 }
 
@@ -152,9 +158,12 @@ int main()
     bool inBattle = false;
 
     int battleNarutoX = 28;
+    int playerHP = 100;
     int enemyHP = 100;
     int attackCooldown = 0;
     int dodgeCooldown = 0;
+    int enemyAttackTimer = 75;
+    int enemyAttackFlashTimer = 0;
     int attackFlashTimer = 0;
     int dodgeFlashTimer = 0;
 
@@ -168,14 +177,16 @@ int main()
             if (dodgeCooldown > 0) --dodgeCooldown;
             if (attackFlashTimer > 0) --attackFlashTimer;
             if (dodgeFlashTimer > 0) --dodgeFlashTimer;
+            if (enemyAttackFlashTimer > 0) --enemyAttackFlashTimer;
 
-            if ((pressed & KEY_B) && dodgeCooldown == 0 && enemyHP > 0) {
+            if ((pressed & KEY_B) && dodgeCooldown == 0 &&
+                enemyHP > 0 && playerHP > 0) {
                 battleNarutoX -= 20;
                 if (battleNarutoX < 8) battleNarutoX = 8;
-                dodgeCooldown = 24;
-                dodgeFlashTimer = 8;
+                dodgeCooldown = 36;
+                dodgeFlashTimer = 14;
             }
-            if (enemyHP > 0) {
+            if (enemyHP > 0 && playerHP > 0) {
                 if (keys & KEY_LEFT) {
                     --battleNarutoX;
                     if (battleNarutoX < 8) battleNarutoX = 8;
@@ -191,26 +202,42 @@ int main()
                     attackCooldown = 18;
                     attackFlashTimer = 6;
                 }
+
+                // The enemy strikes periodically. A well-timed B dodge avoids damage.
+                if (enemyAttackTimer > 0) --enemyAttackTimer;
+                if (enemyAttackTimer == 0) {
+                    if (dodgeFlashTimer == 0) {
+                        playerHP -= 10;
+                        if (playerHP < 0) playerHP = 0;
+                        enemyAttackFlashTimer = 8;
+                    }
+                    enemyAttackTimer = 75;
+                }
             } else if (pressed & KEY_B) {
                 inBattle = false;
             }
 
             VBlankIntrWait();
-            drawBattleScreen(screen, battleNarutoX, enemyHP,
-                             attackFlashTimer > 0, dodgeFlashTimer > 0);
+            drawBattleScreen(screen, battleNarutoX, playerHP, enemyHP,
+                             attackFlashTimer > 0, dodgeFlashTimer > 0,
+                             enemyAttackFlashTimer > 0);
             continue;
         }
 
         if (enemyNearby(playerX, playerY, enemyX, enemyY) && (pressed & KEY_A)) {
             inBattle = true;
             battleNarutoX = 28;
+            playerHP = 100;
             enemyHP = 100;
             attackCooldown = 0;
             dodgeCooldown = 0;
+            enemyAttackTimer = 75;
+            enemyAttackFlashTimer = 0;
             attackFlashTimer = 0;
             dodgeFlashTimer = 0;
             VBlankIntrWait();
-            drawBattleScreen(screen, battleNarutoX, enemyHP, false, false);
+            drawBattleScreen(screen, battleNarutoX, playerHP, enemyHP,
+                             false, false, false);
             continue;
         }
 
