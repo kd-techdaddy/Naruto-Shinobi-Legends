@@ -34,6 +34,7 @@ for y in range(128):
 lines = [
     "#ifndef NARUTO_SPRITE_H", "#define NARUTO_SPRITE_H", "#include <gba.h>", "",
     "// 12 32x32 frames. Atlas rows: down, left, right, up.",
+    "// Right-facing row is mirrored horizontally to correct its orientation.",
     "static const u16 narutoPalette[16] = {"
 ]
 for i in range(0, 16, 8):
@@ -43,6 +44,8 @@ for row in range(4):
     for col in range(3):
         frame = [pixels[y][x] for y in range(row*32, (row+1)*32)
                  for x in range(col*32, (col+1)*32)]
+        if row == 2:
+            frame = [frame[y*32 + (31-x)] for y in range(32) for x in range(32)]
         lines.append("    {")
         for i in range(0, 1024, 32):
             lines.append("        " + ", ".join(str(v) for v in frame[i:i+32]) + ",")
