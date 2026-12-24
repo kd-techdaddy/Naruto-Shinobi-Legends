@@ -12,6 +12,57 @@ static const Obstacle obstacles[] = {
 };
 static const int obstacleCount = sizeof(obstacles) / sizeof(obstacles[0]);
 
+struct SaveData {
+    u8 magic[4];
+    u8 level;
+    u8 xp;
+    u8 maxHPLow;
+    u8 maxHPHigh;
+    u8 checksum;
+};
+
+static volatile u8* const saveMemory = reinterpret_cast<volatile u8*>(0x0E000000);
+
+static void saveProgress(int level, int xp, int maxHP)
+{
+    SaveData data;
+    data.magic[0] = 'N'; data.magic[1] = 'S';
+    data.magic[2] = 'L'; data.magic[3] = '1';
+    data.level = static_cast<u8>(level);
+    data.xp = static_cast<u8>(xp);
+    data.maxHPLow = static_cast<u8>(maxHP & 0xFF);
+    data.maxHPHigh = static_cast<u8>((maxHP >> 8) & 0xFF);
+    data.checksum = data.magic[0] ^ data.magic[1] ^ data.magic[2] ^
+                    data.magic[3] ^ data.level ^ data.xp ^
+                    data.maxHPLow ^ data.maxHPHigh;
+    const u8* bytes = reinterpret_cast<const u8*>(&data);
+    for (unsigned int i = 0; i < sizeof(SaveData); ++i)
+        saveMemory[i] = bytes[i];
+}
+
+static void loadProgress(int& level, int& xp, int& maxHP)
+{
+    SaveData data;
+    u8* bytes = reinterpret_cast<u8*>(&data);
+    for (unsigned int i = 0; i < sizeof(SaveData); ++i)
+        bytes[i] = saveMemory[i];
+
+    const u8 checksum = data.magic[0] ^ data.magic[1] ^ data.magic[2] ^
+                        data.magic[3] ^ data.level ^ data.xp ^
+                        data.maxHPLow ^ data.maxHPHigh;
+    const int storedMaxHP = data.maxHPLow | (data.maxHPHigh << 8);
+    if (data.magic[0] == 'N' && data.magic[1] == 'S' &&
+        data.magic[2] == 'L' && data.magic[3] == '1' &&
+        data.checksum == checksum && data.level >= 1 &&
+        data.level <= 10 && data.xp < 100 &&
+        storedMaxHP >= 100 && storedMaxHP <= 190) {
+        level = data.level;
+        xp = data.xp;
+        maxHP = storedMaxHP;
+    }
+}
+
+
 static void fillRect(u16* screen, int x, int y, int w, int h, u16 color)
 {
     for (int py = y; py < y + h; ++py) {
@@ -182,6 +233,7 @@ int main()
     int playerMaxHP = 100;
     int xp = 0;
     int level = 1;
+    loadProgress(level, xp, playerMaxHP);
     bool battleRewarded = false;
     int chakra = 100;
     int chakraRegenTimer = 0;
@@ -265,6 +317,7 @@ int main()
                     playerMaxHP += 10;
                     playerHP = playerMaxHP;
                 }
+                saveProgress(level, xp, playerMaxHP);
             }
 
             if ((enemyHP <= 0 || playerHP <= 0) && (pressed & KEY_B)) {
