@@ -16,6 +16,11 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Prepare sprite graphics
+        run: |
+          python3 -m pip install --user Pillow
+          python3 tools/convert_sprite.py
+
       - name: Build ROM
         run: make
 
