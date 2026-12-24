@@ -1,7 +1,7 @@
 #include <gba.h>
 #include "naruto_sprite.h"
 
-// Naruto: Shinobi Legends - exploration, collision, and first enemy encounter.
+// Naruto: Shinobi Legends - exploration and first real-time battle prototype.
 
 struct Obstacle { int x; int y; int w; int h; };
 
@@ -27,19 +27,16 @@ static bool overlapsObstacle(int spriteX, int spriteY)
 {
     const int x = spriteX + 9;
     const int y = spriteY + 12;
-    const int playerW = 14;
-    const int playerH = 16;
     for (int i = 0; i < obstacleCount; ++i) {
         const Obstacle& o = obstacles[i];
-        if (x < o.x + o.w && x + playerW > o.x &&
-            y < o.y + o.h && y + playerH > o.y) return true;
+        if (x < o.x + o.w && x + 14 > o.x &&
+            y < o.y + o.h && y + 16 > o.y) return true;
     }
     return false;
 }
 
 static bool overlapsEnemy(int spriteX, int spriteY, int enemyX, int enemyY)
 {
-    // Match Naruto's body hitbox against the visible enemy body.
     const int playerLeft = spriteX + 9;
     const int playerTop = spriteY + 12;
     const int playerRight = playerLeft + 14;
@@ -93,19 +90,6 @@ static bool enemyNearby(int px, int py, int ex, int ey)
     return dx > -22 && dx < 22 && dy > -22 && dy < 22;
 }
 
-static void drawEncounterScreen(u16* screen)
-{
-    fillRect(screen, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, RGB5(3, 4, 9));
-    fillRect(screen, 12, 18, 216, 124, RGB5(8, 12, 19));
-    fillRect(screen, 16, 22, 208, 4, RGB5(25, 19, 6));
-    fillRect(screen, 24, 48, 70, 5, RGB5(31, 13, 2));
-    fillRect(screen, 146, 48, 70, 5, RGB5(17, 18, 21));
-    fillRect(screen, 112, 64, 16, 16, RGB5(31, 25, 5));
-    fillRect(screen, 24, 112, 84, 6, RGB5(4, 24, 8));
-    fillRect(screen, 132, 112, 84, 6, RGB5(24, 4, 4));
-    fillRect(screen, 16, 134, 208, 3, RGB5(25, 19, 6));
-}
-
 static void drawNaruto(u16* screen, int x, int y, int frame)
 {
     const u8* pixels = narutoFrames[frame];
@@ -119,6 +103,35 @@ static void drawNaruto(u16* screen, int x, int y, int frame)
                 screenY < 0 || screenY >= SCREEN_HEIGHT) continue;
             screen[screenY * SCREEN_WIDTH + screenX] = narutoPalette[colorIndex];
         }
+    }
+}
+
+static void drawBattleScreen(u16* screen, int narutoX, int enemyHP,
+                             bool attackFlash, bool dodging)
+{
+    fillRect(screen, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, RGB5(5, 7, 13));
+    fillRect(screen, 0, 116, SCREEN_WIDTH, 44, RGB5(10, 12, 17));
+    fillRect(screen, 0, 112, SCREEN_WIDTH, 4, RGB5(18, 17, 14));
+
+    // Health bars: green for Naruto, red for the enemy.
+    fillRect(screen, 12, 12, 92, 9, RGB5(2, 3, 4));
+    fillRect(screen, 14, 14, 88, 5, RGB5(3, 23, 8));
+    fillRect(screen, 14, 14, 88, 5, RGB5(8, 29, 12));
+    fillRect(screen, 136, 12, 92, 9, RGB5(2, 3, 4));
+    fillRect(screen, 138, 14, 88, 5, RGB5(25, 3, 3));
+    if (enemyHP > 0)
+        fillRect(screen, 138, 14, (88 * enemyHP) / 100, 5, RGB5(31, 7, 5));
+
+    drawNaruto(screen, narutoX, 78, 2 * 3 + 1);
+    drawEnemy(screen, 178, 78);
+    if (attackFlash)
+        fillRect(screen, narutoX + 29, 91, 15, 8, RGB5(31, 25, 8));
+    if (dodging)
+        fillRect(screen, narutoX + 3, 108, 24, 2, RGB5(10, 18, 31));
+
+    if (enemyHP <= 0) {
+        fillRect(screen, 78, 48, 84, 16, RGB5(4, 22, 8));
+        fillRect(screen, 82, 52, 76, 8, RGB5(12, 31, 14));
     }
 }
 
@@ -136,23 +149,68 @@ int main()
     int facing = 0;
     const int enemyX = 190;
     const int enemyY = 66;
-    bool inEncounter = false;
+    bool inBattle = false;
+
+    int battleNarutoX = 28;
+    int enemyHP = 100;
+    int attackCooldown = 0;
+    int dodgeCooldown = 0;
+    int attackFlashTimer = 0;
+    int dodgeFlashTimer = 0;
 
     while (true) {
         scanKeys();
         const u16 keys = keysHeld();
         const u16 pressed = keysDown();
 
-        if (inEncounter) {
-            if (pressed & KEY_B) inEncounter = false;
+        if (inBattle) {
+            if (attackCooldown > 0) --attackCooldown;
+            if (dodgeCooldown > 0) --dodgeCooldown;
+            if (attackFlashTimer > 0) --attackFlashTimer;
+            if (dodgeFlashTimer > 0) --dodgeFlashTimer;
+
+            if ((pressed & KEY_B) && dodgeCooldown == 0 && enemyHP > 0) {
+                battleNarutoX -= 20;
+                if (battleNarutoX < 8) battleNarutoX = 8;
+                dodgeCooldown = 24;
+                dodgeFlashTimer = 8;
+            }
+            if (enemyHP > 0) {
+                if (keys & KEY_LEFT) {
+                    --battleNarutoX;
+                    if (battleNarutoX < 8) battleNarutoX = 8;
+                }
+                if (keys & KEY_RIGHT) {
+                    ++battleNarutoX;
+                    if (battleNarutoX > 136) battleNarutoX = 136;
+                }
+                if ((pressed & KEY_A) && attackCooldown == 0 &&
+                    battleNarutoX + 43 >= 178) {
+                    enemyHP -= 15;
+                    if (enemyHP < 0) enemyHP = 0;
+                    attackCooldown = 18;
+                    attackFlashTimer = 6;
+                }
+            } else if (pressed & KEY_B) {
+                inBattle = false;
+            }
+
             VBlankIntrWait();
-            drawEncounterScreen(screen);
+            drawBattleScreen(screen, battleNarutoX, enemyHP,
+                             attackFlashTimer > 0, dodgeFlashTimer > 0);
             continue;
         }
+
         if (enemyNearby(playerX, playerY, enemyX, enemyY) && (pressed & KEY_A)) {
-            inEncounter = true;
+            inBattle = true;
+            battleNarutoX = 28;
+            enemyHP = 100;
+            attackCooldown = 0;
+            dodgeCooldown = 0;
+            attackFlashTimer = 0;
+            dodgeFlashTimer = 0;
             VBlankIntrWait();
-            drawEncounterScreen(screen);
+            drawBattleScreen(screen, battleNarutoX, enemyHP, false, false);
             continue;
         }
 
