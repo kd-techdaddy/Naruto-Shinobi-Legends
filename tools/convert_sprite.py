@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 from PIL import Image
-import numpy as np
 from pathlib import Path
 
 source = Path("assets/naruto_war_arc_32x32_walk_atlas.png")
@@ -20,14 +19,17 @@ palette = [0]
 for r, g, b in colors:
     palette.append((r >> 3) | ((g >> 3) << 5) | ((b >> 3) << 10))
 
-color_array = np.asarray(colors, dtype=np.int16)
-pixels = np.zeros((128, 96), dtype=np.uint8)
+pixels = [[0 for _ in range(96)] for _ in range(128)]
 for y in range(128):
     for x in range(96):
         r, g, b, a = im.getpixel((x, y))
         if a >= 128:
-            distances = ((color_array - np.array([r, g, b])) ** 2).sum(axis=1)
-            pixels[y, x] = int(distances.argmin()) + 1
+            best, best_distance = 0, None
+            for i, (pr, pg, pb) in enumerate(colors):
+                distance = (r-pr)**2 + (g-pg)**2 + (b-pb)**2
+                if best_distance is None or distance < best_distance:
+                    best, best_distance = i, distance
+            pixels[y][x] = best + 1
 
 lines = [
     "#ifndef NARUTO_SPRITE_H", "#define NARUTO_SPRITE_H", "#include <gba.h>", "",
@@ -39,10 +41,11 @@ for i in range(0, 16, 8):
 lines += ["};", "", "static const u8 narutoFrames[12][32 * 32] = {"]
 for row in range(4):
     for col in range(3):
-        frame = pixels[row*32:(row+1)*32, col*32:(col+1)*32].flatten()
+        frame = [pixels[y][x] for y in range(row*32, (row+1)*32)
+                 for x in range(col*32, (col+1)*32)]
         lines.append("    {")
         for i in range(0, 1024, 32):
-            lines.append("        " + ", ".join(str(int(v)) for v in frame[i:i+32]) + ",")
+            lines.append("        " + ", ".join(str(v) for v in frame[i:i+32]) + ",")
         lines.append("    },")
 lines += ["};", "", "#endif"]
 out.parent.mkdir(parents=True, exist_ok=True)
