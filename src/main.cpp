@@ -106,9 +106,10 @@ static void drawNaruto(u16* screen, int x, int y, int frame)
     }
 }
 
-static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int chakra,
-                             int enemyHP, bool attackFlash, bool dodging,
-                             bool enemyFlash, int rasenganTimer)
+static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerMaxHP,
+                             int chakra, int xp, int level, int enemyHP,
+                             bool attackFlash, bool dodging, bool enemyFlash,
+                             int rasenganTimer)
 {
     fillRect(screen, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, RGB5(5, 7, 13));
     fillRect(screen, 0, 116, SCREEN_WIDTH, 44, RGB5(10, 12, 17));
@@ -118,7 +119,7 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int chakra,
     fillRect(screen, 12, 12, 92, 9, RGB5(2, 3, 4));
     fillRect(screen, 14, 14, 88, 5, RGB5(3, 23, 8));
     if (playerHP > 0)
-        fillRect(screen, 14, 14, (88 * playerHP) / 100, 5, RGB5(8, 29, 12));
+        fillRect(screen, 14, 14, (88 * playerHP) / playerMaxHP, 5, RGB5(8, 29, 12));
     fillRect(screen, 136, 12, 92, 9, RGB5(2, 3, 4));
     fillRect(screen, 138, 14, 88, 5, RGB5(25, 3, 3));
     if (enemyHP > 0)
@@ -128,6 +129,13 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int chakra,
     fillRect(screen, 12, 24, 92, 7, RGB5(2, 3, 4));
     if (chakra > 0)
         fillRect(screen, 14, 26, (88 * chakra) / 100, 3, RGB5(7, 17, 31));
+
+    // Gold experience meter and level pips.
+    fillRect(screen, 12, 34, 92, 5, RGB5(2, 3, 4));
+    if (xp > 0)
+        fillRect(screen, 14, 35, (88 * xp) / 100, 3, RGB5(31, 22, 4));
+    for (int i = 0; i < level && i < 10; ++i)
+        fillRect(screen, 110 + i * 7, 14, 4, 5, RGB5(31, 22, 4));
 
     drawNaruto(screen, narutoX, 78, 2 * 3 + 1);
     if (rasenganTimer > 0) {
@@ -171,6 +179,10 @@ int main()
 
     int battleNarutoX = 28;
     int playerHP = 100;
+    int playerMaxHP = 100;
+    int xp = 0;
+    int level = 1;
+    bool battleRewarded = false;
     int chakra = 100;
     int chakraRegenTimer = 0;
     int enemyHP = 100;
@@ -241,13 +253,27 @@ int main()
                     }
                     enemyAttackTimer = 75;
                 }
-            } else if (pressed & KEY_B) {
+            }
+
+            // Award victory XP once, then level up every 100 XP.
+            if (enemyHP <= 0 && !battleRewarded) {
+                battleRewarded = true;
+                xp += 50;
+                if (xp >= 100 && level < 10) {
+                    xp -= 100;
+                    ++level;
+                    playerMaxHP += 10;
+                    playerHP = playerMaxHP;
+                }
+            }
+
+            if ((enemyHP <= 0 || playerHP <= 0) && (pressed & KEY_B)) {
                 inBattle = false;
             }
 
             VBlankIntrWait();
-            drawBattleScreen(screen, battleNarutoX, playerHP, chakra, enemyHP,
-                             attackFlashTimer > 0, dodgeFlashTimer > 0,
+            drawBattleScreen(screen, battleNarutoX, playerHP, playerMaxHP, chakra, xp, level,
+                             enemyHP, attackFlashTimer > 0, dodgeFlashTimer > 0,
                              enemyAttackFlashTimer > 0, rasenganTimer);
             continue;
         }
@@ -255,7 +281,8 @@ int main()
         if (enemyNearby(playerX, playerY, enemyX, enemyY) && (pressed & KEY_A)) {
             inBattle = true;
             battleNarutoX = 28;
-            playerHP = 100;
+            playerHP = playerMaxHP;
+            battleRewarded = false;
             chakra = 100;
             chakraRegenTimer = 0;
             enemyHP = 100;
@@ -267,8 +294,8 @@ int main()
             attackFlashTimer = 0;
             dodgeFlashTimer = 0;
             VBlankIntrWait();
-            drawBattleScreen(screen, battleNarutoX, playerHP, chakra, enemyHP,
-                             false, false, false, 0);
+            drawBattleScreen(screen, battleNarutoX, playerHP, playerMaxHP, chakra, xp, level,
+                             enemyHP, false, false, false, 0);
             continue;
         }
 
