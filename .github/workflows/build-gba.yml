@@ -18,7 +18,8 @@ jobs:
 
       - name: Prepare sprite graphics
         run: |
-          python3 -m pip install --user Pillow
+          apt-get update
+          apt-get install -y python3-pil
           python3 tools/convert_sprite.py
 
       - name: Build ROM
