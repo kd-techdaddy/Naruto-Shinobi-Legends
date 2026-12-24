@@ -1,6 +1,7 @@
 #include <gba.h>
+#include "naruto_sprite.h"
 
-// Naruto: Shinobi Legends - movement, collision, walk cycle, and facing direction.
+// Naruto: Shinobi Legends - real 32x32 Naruto sprite, movement and collision.
 
 struct Obstacle { int x; int y; int w; int h; };
 
@@ -22,9 +23,13 @@ static void fillRect(u16* screen, int x, int y, int w, int h, u16 color)
     }
 }
 
-static bool overlapsObstacle(int x, int y)
+static bool overlapsObstacle(int spriteX, int spriteY)
 {
-    const int playerW = 14, playerH = 16;
+    // Narrow body hitbox centered inside the 32x32 artwork.
+    const int x = spriteX + 9;
+    const int y = spriteY + 12;
+    const int playerW = 14;
+    const int playerH = 16;
     for (int i = 0; i < obstacleCount; ++i) {
         const Obstacle& o = obstacles[i];
         if (x < o.x + o.w && x + playerW > o.x &&
@@ -57,53 +62,19 @@ static void drawBattlefield(u16* screen)
         drawObstacle(screen, obstacles[i], i == 1);
 }
 
-// facing: 0 down, 1 up, 2 left, 3 right.
-static void drawNaruto(u16* screen, int x, int y, int walkFrame, int facing)
+static void drawNaruto(u16* screen, int x, int y, int frame)
 {
-    const u16 outline = RGB5(2, 3, 4);
-    const u16 orange = RGB5(31, 13, 2);
-    const u16 dark = RGB5(4, 5, 8);
-    const u16 skin = RGB5(27, 18, 11);
-    const u16 hair = RGB5(31, 25, 5);
-    const u16 headband = RGB5(10, 13, 17);
-
-    fillRect(screen, x + 2, y + 3, 10, 11, outline);
-    fillRect(screen, x + 3, y + 5, 8, 8, orange);
-
-    if (facing == 0) { // Facing down: face visible.
-        fillRect(screen, x + 4, y + 1, 6, 5, outline);
-        fillRect(screen, x + 5, y + 2, 4, 3, skin);
-        fillRect(screen, x + 4, y, 2, 3, hair);
-        fillRect(screen, x + 7, y - 1, 2, 4, hair);
-        fillRect(screen, x + 10, y, 2, 3, hair);
-        fillRect(screen, x + 5, y + 4, 4, 1, headband);
-    } else if (facing == 1) { // Facing up: back of hair/head.
-        fillRect(screen, x + 4, y, 7, 6, outline);
-        fillRect(screen, x + 4, y - 1, 2, 3, hair);
-        fillRect(screen, x + 7, y - 2, 2, 4, hair);
-        fillRect(screen, x + 10, y - 1, 2, 3, hair);
-        fillRect(screen, x + 5, y + 3, 5, 2, hair);
-    } else { // Side-facing profile.
-        fillRect(screen, x + 3, y + 1, 8, 5, outline);
-        fillRect(screen, x + 5, y + 2, 5, 3, skin);
-        fillRect(screen, x + 4, y, 2, 3, hair);
-        fillRect(screen, x + 7, y - 1, 2, 4, hair);
-        fillRect(screen, x + 10, y, 2, 3, hair);
-        if (facing == 2) {
-            fillRect(screen, x + 3, y + 3, 2, 1, headband);
-            fillRect(screen, x + 4, y + 4, 1, 1, dark);
-        } else {
-            fillRect(screen, x + 9, y + 3, 2, 1, headband);
-            fillRect(screen, x + 9, y + 4, 1, 1, dark);
+    const u8* pixels = narutoFrames[frame];
+    for (int py = 0; py < 32; ++py) {
+        for (int px = 0; px < 32; ++px) {
+            const u8 colorIndex = pixels[py * 32 + px];
+            if (colorIndex == 0) continue; // Transparent background.
+            const int screenX = x + px;
+            const int screenY = y + py;
+            if (screenX < 0 || screenX >= SCREEN_WIDTH ||
+                screenY < 0 || screenY >= SCREEN_HEIGHT) continue;
+            screen[screenY * SCREEN_WIDTH + screenX] = narutoPalette[colorIndex];
         }
-    }
-
-    if (walkFrame == 0) {
-        fillRect(screen, x + 4, y + 13, 2, 2, dark);
-        fillRect(screen, x + 8, y + 13, 2, 2, dark);
-    } else {
-        fillRect(screen, x + 3, y + 13, 2, 2, dark);
-        fillRect(screen, x + 9, y + 12, 2, 2, dark);
     }
 }
 
@@ -114,38 +85,46 @@ int main()
     REG_DISPCNT = MODE_3 | BG2_ENABLE;
     u16* const screen = reinterpret_cast<u16*>(VRAM);
 
-    int playerX = 113, playerY = 72;
-    int walkTimer = 0, walkFrame = 0, facing = 0;
+    int playerX = 104;
+    int playerY = 64;
+    int walkTimer = 0;
+    int walkFrame = 1;
+    int facing = 0; // 0 down, 1 left, 2 right, 3 up.
 
     while (true) {
         scanKeys();
         const u16 keys = keysHeld();
-        int nextX = playerX, nextY = playerY;
+        int nextX = playerX;
+        int nextY = playerY;
 
-        if (keys & KEY_LEFT)  { --nextX; facing = 2; }
-        if (keys & KEY_RIGHT) { ++nextX; facing = 3; }
+        if (keys & KEY_LEFT)  { --nextX; facing = 1; }
+        if (keys & KEY_RIGHT) { ++nextX; facing = 2; }
         if (nextX < 0) nextX = 0;
-        if (nextX > SCREEN_WIDTH - 14) nextX = SCREEN_WIDTH - 14;
+        if (nextX > SCREEN_WIDTH - 32) nextX = SCREEN_WIDTH - 32;
         if (!overlapsObstacle(nextX, playerY)) playerX = nextX;
 
         nextY = playerY;
-        if (keys & KEY_UP)   { --nextY; facing = 1; }
+        if (keys & KEY_UP)   { --nextY; facing = 3; }
         if (keys & KEY_DOWN) { ++nextY; facing = 0; }
-        if (nextY < 1) nextY = 1;
-        if (nextY > SCREEN_HEIGHT - 16) nextY = SCREEN_HEIGHT - 16;
+        if (nextY < 0) nextY = 0;
+        if (nextY > SCREEN_HEIGHT - 32) nextY = SCREEN_HEIGHT - 32;
         if (!overlapsObstacle(playerX, nextY)) playerY = nextY;
 
         const bool moving = (keys & (KEY_LEFT | KEY_RIGHT | KEY_UP | KEY_DOWN)) != 0;
         if (moving) {
-            if (++walkTimer >= 8) { walkTimer = 0; walkFrame ^= 1; }
+            if (++walkTimer >= 8) {
+                walkTimer = 0;
+                walkFrame = (walkFrame + 1) % 3;
+            }
         } else {
             walkTimer = 0;
-            walkFrame = 0;
+            walkFrame = 1;
         }
 
+        const int frame = facing * 3 + walkFrame;
         VBlankIntrWait();
         drawBattlefield(screen);
-        drawNaruto(screen, playerX, playerY, walkFrame, facing);
+        drawNaruto(screen, playerX, playerY, frame);
     }
     return 0;
 }
