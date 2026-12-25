@@ -225,9 +225,24 @@ static void drawBattlefield(u16* screen)
 
 static void drawEnemy(u16* screen, int x, int y, int type)
 {
-    const u16 body = type == 0 ? RGB5(8, 13, 19) : RGB5(9, 22, 12);
-    const u16 head = type == 0 ? RGB5(18, 18, 20) : RGB5(15, 25, 12);
-    const u16 highlight = type == 0 ? RGB5(25, 22, 18) : RGB5(25, 31, 13);
+    const u16 body = type == 0 ? RGB5(8, 13, 19) :
+                     (type == 1 ? RGB5(9, 22, 12) : RGB5(18, 5, 12));
+    const u16 head = type == 0 ? RGB5(18, 18, 20) :
+                     (type == 1 ? RGB5(15, 25, 12) : RGB5(25, 10, 13));
+    const u16 highlight = type == 0 ? RGB5(25, 22, 18) :
+                          (type == 1 ? RGB5(25, 31, 13) : RGB5(31, 24, 8));
+    if (type == 2) {
+        fillRect(screen, x + 1, y + 1, 16, 25, RGB5(22, 4, 8));
+        fillRect(screen, x + 4, y - 2, 10, 5, RGB5(31, 22, 4));
+        fillRect(screen, x + 2, y + 7, 14, 15, body);
+        fillRect(screen, x + 5, y + 3, 8, 8, head);
+        fillRect(screen, x + 6, y + 5, 6, 3, highlight);
+        fillRect(screen, x + 1, y + 12, 3, 8, RGB5(31, 18, 4));
+        fillRect(screen, x + 14, y + 12, 3, 8, RGB5(31, 18, 4));
+        fillRect(screen, x + 3, y + 22, 5, 4, RGB5(3, 2, 5));
+        fillRect(screen, x + 11, y + 22, 5, 4, RGB5(3, 2, 5));
+        return;
+    }
     fillRect(screen, x + 3, y + 5, 12, 17, RGB5(2, 3, 5));
     fillRect(screen, x + 5, y + 2, 8, 7, head);
     fillRect(screen, x + 6, y + 4, 6, 3, highlight);
@@ -276,7 +291,7 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerM
     fillRect(screen, 136, 12, 92, 9, RGB5(2, 3, 4));
     fillRect(screen, 138, 14, 88, 5, RGB5(25, 3, 3));
     if (enemyHP > 0)
-        fillRect(screen, 138, 14, (88 * enemyHP) / enemyMaxHP, 5, enemyType == 0 ? RGB5(31, 7, 5) : RGB5(12, 29, 9));
+        fillRect(screen, 138, 14, (88 * enemyHP) / enemyMaxHP, 5, enemyType == 0 ? RGB5(31, 7, 5) : (enemyType == 1 ? RGB5(12, 29, 9) : RGB5(31, 20, 4)));
     drawEnemyHPLabel(screen, enemyHP, enemyMaxHP);
 
     // Blue chakra meter beneath Naruto's health bar.
@@ -476,11 +491,11 @@ int main()
                 if (enemyAttackTimer > 0) --enemyAttackTimer;
                 if (enemyAttackTimer == 0) {
                     if (dodgeFlashTimer == 0) {
-                        playerHP -= (enemyType == 0 ? 10 : 14);
+                        playerHP -= (enemyType == 0 ? 10 : (enemyType == 1 ? 14 : 20));
                         if (playerHP < 0) playerHP = 0;
                         enemyAttackFlashTimer = 8;
                     }
-                    enemyAttackTimer = (enemyType == 0 ? 75 : 60);
+                    enemyAttackTimer = (enemyType == 0 ? 75 : (enemyType == 1 ? 60 : 45));
                 }
             }
 
@@ -489,7 +504,7 @@ int main()
                 battleRewarded = true;
                 if (!kuramaUnlocked) kuramaUnlocked = true;
                 ++battlesWon;
-                currentXPReward = enemyType == 0 ? 50 : 75;
+                currentXPReward = enemyType == 0 ? 50 : (enemyType == 1 ? 75 : 150);
                 xp += currentXPReward;
                 if (xp >= 100 && level < 10) {
                     xp -= 100;
@@ -526,13 +541,13 @@ int main()
             kuramaTimer = 0;
             chakra = 100;
             chakraRegenTimer = 0;
-            enemyType = battlesWon % 2;
-            enemyMaxHP = enemyType == 0 ? 100 : 130;
+            enemyType = battlesWon % 3;
+            enemyMaxHP = enemyType == 0 ? 100 : (enemyType == 1 ? 130 : 250);
             enemyHP = enemyMaxHP;
             rasenganTimer = 0;
             attackCooldown = 0;
             dodgeCooldown = 0;
-            enemyAttackTimer = (enemyType == 0 ? 75 : 60);
+            enemyAttackTimer = (enemyType == 0 ? 75 : (enemyType == 1 ? 60 : 45));
             enemyAttackFlashTimer = 0;
             attackFlashTimer = 0;
             dodgeFlashTimer = 0;
@@ -572,7 +587,7 @@ int main()
         const int frame = facing * 3 + walkFrame;
         VBlankIntrWait();
         drawBattlefield(screen);
-        drawEnemy(screen, enemyX, enemyY, battlesWon % 2);
+        drawEnemy(screen, enemyX, enemyY, battlesWon % 3);
         if (enemyNearby(playerX, playerY, enemyX, enemyY))
             fillRect(screen, enemyX + 7, enemyY - 5, 4, 3, RGB5(31, 25, 3));
         drawNaruto(screen, playerX, playerY, frame);
