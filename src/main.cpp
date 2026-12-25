@@ -145,7 +145,7 @@ static void drawChakraLabel(u16* screen, int chakra)
     drawLevelChar(screen, 85, 43, '0', color);
 }
 
-static void drawEnemyHPLabel(u16* screen, int hp)
+static void drawEnemyHPLabel(u16* screen, int hp, int maxHP)
 {
     const u16 color = RGB5(31, 20, 18);
     const int current = hp < 0 ? 0 : hp;
@@ -155,9 +155,9 @@ static void drawEnemyHPLabel(u16* screen, int hp)
     drawLevelChar(screen, 182, 24, static_cast<char>('0' + (current / 10) % 10), color);
     drawLevelChar(screen, 186, 24, static_cast<char>('0' + current % 10), color);
     drawLevelChar(screen, 191, 24, '/', color);
-    drawLevelChar(screen, 195, 24, '1', color);
-    drawLevelChar(screen, 199, 24, '0', color);
-    drawLevelChar(screen, 203, 24, '0', color);
+    drawLevelChar(screen, 195, 24, static_cast<char>('0' + (maxHP / 100) % 10), color);
+    drawLevelChar(screen, 199, 24, static_cast<char>('0' + (maxHP / 10) % 10), color);
+    drawLevelChar(screen, 203, 24, static_cast<char>('0' + maxHP % 10), color);
 }
 
 static void drawLevelLabel(u16* screen, int level)
@@ -223,12 +223,15 @@ static void drawBattlefield(u16* screen)
         drawObstacle(screen, obstacles[i], i == 1);
 }
 
-static void drawEnemy(u16* screen, int x, int y)
+static void drawEnemy(u16* screen, int x, int y, int type)
 {
+    const u16 body = type == 0 ? RGB5(8, 13, 19) : RGB5(9, 22, 12);
+    const u16 head = type == 0 ? RGB5(18, 18, 20) : RGB5(15, 25, 12);
+    const u16 highlight = type == 0 ? RGB5(25, 22, 18) : RGB5(25, 31, 13);
     fillRect(screen, x + 3, y + 5, 12, 17, RGB5(2, 3, 5));
-    fillRect(screen, x + 5, y + 2, 8, 7, RGB5(18, 18, 20));
-    fillRect(screen, x + 6, y + 4, 6, 3, RGB5(25, 22, 18));
-    fillRect(screen, x + 4, y + 10, 10, 8, RGB5(8, 13, 19));
+    fillRect(screen, x + 5, y + 2, 8, 7, head);
+    fillRect(screen, x + 6, y + 4, 6, 3, highlight);
+    fillRect(screen, x + 4, y + 10, 10, 8, body);
     fillRect(screen, x + 2, y + 21, 5, 4, RGB5(2, 3, 5));
     fillRect(screen, x + 11, y + 21, 5, 4, RGB5(2, 3, 5));
 }
@@ -257,8 +260,8 @@ static void drawNaruto(u16* screen, int x, int y, int frame)
 }
 
 static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerMaxHP,
-                             int chakra, int xp, int level, int enemyHP,
-                             bool attackFlash, bool dodging, bool enemyFlash,
+                             int chakra, int xp, int level, int enemyHP, int enemyMaxHP,
+                             int enemyType, bool attackFlash, bool dodging, bool enemyFlash,
                              int rasenganTimer, bool kuramaMode)
 {
     fillRect(screen, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, RGB5(5, 7, 13));
@@ -273,8 +276,8 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerM
     fillRect(screen, 136, 12, 92, 9, RGB5(2, 3, 4));
     fillRect(screen, 138, 14, 88, 5, RGB5(25, 3, 3));
     if (enemyHP > 0)
-        fillRect(screen, 138, 14, (88 * enemyHP) / 100, 5, RGB5(31, 7, 5));
-    drawEnemyHPLabel(screen, enemyHP);
+        fillRect(screen, 138, 14, (88 * enemyHP) / enemyMaxHP, 5, enemyType == 0 ? RGB5(31, 7, 5) : RGB5(12, 29, 9));
+    drawEnemyHPLabel(screen, enemyHP, enemyMaxHP);
 
     // Blue chakra meter beneath Naruto's health bar.
     fillRect(screen, 12, 24, 92, 7, RGB5(2, 3, 4));
@@ -304,7 +307,7 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerM
         fillRect(screen, orbX + 3, 83, 7, 19, RGB5(17, 27, 31));
         fillRect(screen, orbX + 4, 88, 5, 5, RGB5(31, 31, 31));
     }
-    drawEnemy(screen, 178, 78);
+    drawEnemy(screen, 178, 78, enemyType);
     if (attackFlash)
         fillRect(screen, narutoX + 29, 91, 15, 8, RGB5(31, 25, 8));
     if (dodging)
@@ -401,6 +404,9 @@ int main()
     int chakra = 100;
     int chakraRegenTimer = 0;
     int enemyHP = 100;
+    int enemyMaxHP = 100;
+    int enemyType = 0;
+    int battlesWon = 0;
     int rasenganTimer = 0;
     int attackCooldown = 0;
     int dodgeCooldown = 0;
@@ -471,6 +477,10 @@ int main()
                         playerHP -= 10;
                         if (playerHP < 0) playerHP = 0;
                         enemyAttackFlashTimer = 8;
+                        if (enemyType == 1) {
+                            playerHP -= 2;
+                            if (playerHP < 0) playerHP = 0;
+                        }
                     }
                     enemyAttackTimer = 75;
                 }
@@ -480,6 +490,7 @@ int main()
             if (enemyHP <= 0 && !battleRewarded) {
                 battleRewarded = true;
                 if (!kuramaUnlocked) kuramaUnlocked = true;
+                ++battlesWon;
                 xp += 50;
                 if (xp >= 100 && level < 10) {
                     xp -= 100;
@@ -500,7 +511,7 @@ int main()
                 drawVictoryRewardScreen(screen, level, xp, playerMaxHP, leveledUpThisBattle);
             } else {
                 drawBattleScreen(screen, battleNarutoX, playerHP, playerMaxHP, chakra, xp, level,
-                                 enemyHP, attackFlashTimer > 0, dodgeFlashTimer > 0,
+                                 enemyHP, enemyMaxHP, enemyType, attackFlashTimer > 0, dodgeFlashTimer > 0,
                                  enemyAttackFlashTimer > 0, rasenganTimer, kuramaMode);
             }
             continue;
@@ -516,7 +527,9 @@ int main()
             kuramaTimer = 0;
             chakra = 100;
             chakraRegenTimer = 0;
-            enemyHP = 100;
+            enemyType = battlesWon % 2;
+            enemyMaxHP = enemyType == 0 ? 100 : 130;
+            enemyHP = enemyMaxHP;
             rasenganTimer = 0;
             attackCooldown = 0;
             dodgeCooldown = 0;
@@ -526,7 +539,7 @@ int main()
             dodgeFlashTimer = 0;
             VBlankIntrWait();
             drawBattleScreen(screen, battleNarutoX, playerHP, playerMaxHP, chakra, xp, level,
-                             enemyHP, false, false, false, 0, false);
+                             enemyHP, enemyMaxHP, enemyType, false, false, false, 0, false);
             continue;
         }
 
@@ -560,7 +573,7 @@ int main()
         const int frame = facing * 3 + walkFrame;
         VBlankIntrWait();
         drawBattlefield(screen);
-        drawEnemy(screen, enemyX, enemyY);
+        drawEnemy(screen, enemyX, enemyY, battlesWon % 2);
         if (enemyNearby(playerX, playerY, enemyX, enemyY))
             fillRect(screen, enemyX + 7, enemyY - 5, 4, 3, RGB5(31, 25, 3));
         drawNaruto(screen, playerX, playerY, frame);
