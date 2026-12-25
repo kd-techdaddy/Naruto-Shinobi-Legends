@@ -122,6 +122,21 @@ static void drawHPLabel(u16* screen, int hp, int maxHP)
     drawLevelChar(screen, 47, 43, static_cast<char>('0' + maxHP % 10), color);
 }
 
+static void drawEnemyHPLabel(u16* screen, int hp)
+{
+    const u16 color = RGB5(31, 20, 18);
+    const int current = hp < 0 ? 0 : hp;
+    drawLevelChar(screen, 168, 24, 'H', color);
+    drawLevelChar(screen, 172, 24, 'P', color);
+    drawLevelChar(screen, 178, 24, static_cast<char>('0' + (current / 100) % 10), color);
+    drawLevelChar(screen, 182, 24, static_cast<char>('0' + (current / 10) % 10), color);
+    drawLevelChar(screen, 186, 24, static_cast<char>('0' + current % 10), color);
+    drawLevelChar(screen, 191, 24, '/', color);
+    drawLevelChar(screen, 195, 24, '1', color);
+    drawLevelChar(screen, 199, 24, '0', color);
+    drawLevelChar(screen, 203, 24, '0', color);
+}
+
 static void drawLevelLabel(u16* screen, int level)
 {
     const u16 gold = RGB5(31, 22, 4);
@@ -236,6 +251,7 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerM
     fillRect(screen, 138, 14, 88, 5, RGB5(25, 3, 3));
     if (enemyHP > 0)
         fillRect(screen, 138, 14, (88 * enemyHP) / 100, 5, RGB5(31, 7, 5));
+    drawEnemyHPLabel(screen, enemyHP);
 
     // Blue chakra meter beneath Naruto's health bar.
     fillRect(screen, 12, 24, 92, 7, RGB5(2, 3, 4));
