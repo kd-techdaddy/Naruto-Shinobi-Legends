@@ -392,10 +392,10 @@ int main()
     int playerMaxHP = 100;
     int xp = 0;
     int level = 1;
+    bool kuramaUnlocked = false;
     loadProgress(level, xp, playerMaxHP, kuramaUnlocked);
     bool battleRewarded = false;
     bool leveledUpThisBattle = false;
-    bool kuramaUnlocked = false;
     bool kuramaMode = false;
     int kuramaTimer = 0;
     int chakra = 100;
