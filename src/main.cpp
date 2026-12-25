@@ -76,7 +76,7 @@ static void fillRect(u16* screen, int x, int y, int w, int h, u16 color)
 // Compact 3x5 pixel lettering for the level label.
 static void drawLevelChar(u16* screen, int x, int y, char c, u16 color)
 {
-    static const u8 glyphs[16][5] = {
+    static const u8 glyphs[18][5] = {
         { 7, 5, 5, 5, 7 }, // 0
         { 2, 6, 2, 2, 7 }, // 1
         { 7, 1, 7, 4, 7 }, // 2
@@ -92,7 +92,9 @@ static void drawLevelChar(u16* screen, int x, int y, char c, u16 color)
         { 5, 5, 7, 5, 5 }, // H
         { 4, 4, 4, 4, 7 }, // P (compact)
         { 0, 1, 2, 4, 0 }, // /
-        { 7, 4, 4, 4, 7 }  // C
+        { 7, 4, 4, 4, 7 }, // C
+        { 5, 5, 2, 5, 5 }, // X
+        { 0, 2, 7, 2, 0 }  // +
     };
     int index = 0;
     if (c >= '0' && c <= '9') index = c - '0';
@@ -102,6 +104,8 @@ static void drawLevelChar(u16* screen, int x, int y, char c, u16 color)
     else if (c == 'P') index = 13;
     else if (c == '/') index = 14;
     else if (c == 'C') index = 15;
+    else if (c == 'X') index = 16;
+    else if (c == '+') index = 17;
     else return;
     for (int row = 0; row < 5; ++row)
         for (int col = 0; col < 3; ++col)
@@ -308,6 +312,60 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerM
     }
 }
 
+static void drawVictoryRewardScreen(u16* screen, int level, int xp,
+                                    int playerMaxHP, bool leveledUp)
+{
+    fillRect(screen, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, RGB5(3, 8, 8));
+    fillRect(screen, 22, 24, 196, 112, RGB5(5, 17, 10));
+    fillRect(screen, 26, 28, 188, 104, RGB5(8, 23, 13));
+    fillRect(screen, 48, 39, 144, 3, RGB5(24, 27, 12));
+    fillRect(screen, 48, 46, 144, 2, RGB5(24, 27, 12));
+
+    const u16 gold = RGB5(31, 25, 8);
+    const u16 white = RGB5(27, 29, 25);
+    const u16 green = RGB5(12, 31, 16);
+    // Victory banner and reward details use the same compact pixel font as the HUD.
+    drawLevelChar(screen, 82, 33, 'L', gold);
+    drawLevelChar(screen, 86, 33, 'V', gold);
+    drawLevelChar(screen, 94, 33, '1', gold);
+    drawLevelChar(screen, 98, 33, '0', gold);
+    drawLevelChar(screen, 102, 33, '0', gold);
+
+    drawLevelChar(screen, 58, 62, 'X', white);
+    drawLevelChar(screen, 62, 62, 'P', white);
+    drawLevelChar(screen, 70, 62, '+', green);
+    drawLevelChar(screen, 76, 62, '5', green);
+    drawLevelChar(screen, 80, 62, '0', green);
+
+    drawLevelChar(screen, 58, 78, 'X', white);
+    drawLevelChar(screen, 62, 78, 'P', white);
+    drawLevelChar(screen, 70, 78, static_cast<char>('0' + (xp / 100) % 10), white);
+    drawLevelChar(screen, 74, 78, static_cast<char>('0' + (xp / 10) % 10), white);
+    drawLevelChar(screen, 78, 78, static_cast<char>('0' + xp % 10), white);
+    drawLevelChar(screen, 83, 78, '/', white);
+    drawLevelChar(screen, 87, 78, '1', white);
+    drawLevelChar(screen, 91, 78, '0', white);
+    drawLevelChar(screen, 95, 78, '0', white);
+
+    drawLevelChar(screen, 58, 94, 'L', gold);
+    drawLevelChar(screen, 62, 94, 'V', gold);
+    drawLevelChar(screen, 70, 94, static_cast<char>('0' + (level / 10) % 10), gold);
+    drawLevelChar(screen, 74, 94, static_cast<char>('0' + level % 10), gold);
+
+    drawLevelChar(screen, 112, 94, 'H', white);
+    drawLevelChar(screen, 116, 94, 'P', white);
+    drawLevelChar(screen, 124, 94, static_cast<char>('0' + (playerMaxHP / 100) % 10), white);
+    drawLevelChar(screen, 128, 94, static_cast<char>('0' + (playerMaxHP / 10) % 10), white);
+    drawLevelChar(screen, 132, 94, static_cast<char>('0' + playerMaxHP % 10), white);
+
+    if (leveledUp) {
+        fillRect(screen, 56, 108, 128, 3, RGB5(31, 22, 4));
+        fillRect(screen, 56, 113, 128, 2, RGB5(31, 22, 4));
+    } else {
+        fillRect(screen, 72, 108, 96, 3, RGB5(9, 22, 12));
+    }
+}
+
 int main()
 {
     irqInit();
@@ -331,6 +389,7 @@ int main()
     int level = 1;
     loadProgress(level, xp, playerMaxHP);
     bool battleRewarded = false;
+    bool leveledUpThisBattle = false;
     int chakra = 100;
     int chakraRegenTimer = 0;
     int enemyHP = 100;
@@ -410,6 +469,7 @@ int main()
                 if (xp >= 100 && level < 10) {
                     xp -= 100;
                     ++level;
+                    leveledUpThisBattle = true;
                     playerMaxHP += 10;
                     playerHP = playerMaxHP;
                 }
@@ -421,9 +481,13 @@ int main()
             }
 
             VBlankIntrWait();
-            drawBattleScreen(screen, battleNarutoX, playerHP, playerMaxHP, chakra, xp, level,
-                             enemyHP, attackFlashTimer > 0, dodgeFlashTimer > 0,
-                             enemyAttackFlashTimer > 0, rasenganTimer);
+            if (enemyHP <= 0) {
+                drawVictoryRewardScreen(screen, level, xp, playerMaxHP, leveledUpThisBattle);
+            } else {
+                drawBattleScreen(screen, battleNarutoX, playerHP, playerMaxHP, chakra, xp, level,
+                                 enemyHP, attackFlashTimer > 0, dodgeFlashTimer > 0,
+                                 enemyAttackFlashTimer > 0, rasenganTimer);
+            }
             continue;
         }
 
@@ -432,6 +496,7 @@ int main()
             battleNarutoX = 28;
             playerHP = playerMaxHP;
             battleRewarded = false;
+            leveledUpThisBattle = false;
             chakra = 100;
             chakraRegenTimer = 0;
             enemyHP = 100;
