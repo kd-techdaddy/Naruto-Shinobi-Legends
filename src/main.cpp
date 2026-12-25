@@ -76,7 +76,7 @@ static void fillRect(u16* screen, int x, int y, int w, int h, u16 color)
 // Compact 3x5 pixel lettering for the level label.
 static void drawLevelChar(u16* screen, int x, int y, char c, u16 color)
 {
-    static const u8 glyphs[15][5] = {
+    static const u8 glyphs[16][5] = {
         { 7, 5, 5, 5, 7 }, // 0
         { 2, 6, 2, 2, 7 }, // 1
         { 7, 1, 7, 4, 7 }, // 2
@@ -91,7 +91,8 @@ static void drawLevelChar(u16* screen, int x, int y, char c, u16 color)
         { 5, 5, 5, 5, 2 }, // V
         { 5, 5, 7, 5, 5 }, // H
         { 4, 4, 4, 4, 7 }, // P (compact)
-        { 0, 1, 2, 4, 0 }  // /
+        { 0, 1, 2, 4, 0 }, // /
+        { 7, 4, 4, 4, 7 }  // C
     };
     int index = 0;
     if (c >= '0' && c <= '9') index = c - '0';
@@ -100,6 +101,7 @@ static void drawLevelChar(u16* screen, int x, int y, char c, u16 color)
     else if (c == 'H') index = 12;
     else if (c == 'P') index = 13;
     else if (c == '/') index = 14;
+    else if (c == 'C') index = 15;
     else return;
     for (int row = 0; row < 5; ++row)
         for (int col = 0; col < 3; ++col)
@@ -120,6 +122,20 @@ static void drawHPLabel(u16* screen, int hp, int maxHP)
     drawLevelChar(screen, 39, 43, static_cast<char>('0' + (maxHP / 100) % 10), color);
     drawLevelChar(screen, 43, 43, static_cast<char>('0' + (maxHP / 10) % 10), color);
     drawLevelChar(screen, 47, 43, static_cast<char>('0' + maxHP % 10), color);
+}
+
+static void drawChakraLabel(u16* screen, int chakra)
+{
+    const u16 color = RGB5(12, 24, 31);
+    const int current = chakra < 0 ? 0 : (chakra > 100 ? 100 : chakra);
+    drawLevelChar(screen, 54, 43, 'C', color);
+    drawLevelChar(screen, 59, 43, static_cast<char>('0' + (current / 100) % 10), color);
+    drawLevelChar(screen, 63, 43, static_cast<char>('0' + (current / 10) % 10), color);
+    drawLevelChar(screen, 67, 43, static_cast<char>('0' + current % 10), color);
+    drawLevelChar(screen, 72, 43, '/', color);
+    drawLevelChar(screen, 77, 43, '1', color);
+    drawLevelChar(screen, 81, 43, '0', color);
+    drawLevelChar(screen, 85, 43, '0', color);
 }
 
 static void drawEnemyHPLabel(u16* screen, int hp)
@@ -266,6 +282,7 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerM
         fillRect(screen, 110 + i * 7, 14, 4, 5, RGB5(31, 22, 4));
     drawLevelLabel(screen, level);
     drawHPLabel(screen, playerHP, playerMaxHP);
+    drawChakraLabel(screen, chakra);
 
     drawNaruto(screen, narutoX, 78, 2 * 3 + 1);
     if (rasenganTimer > 0) {
