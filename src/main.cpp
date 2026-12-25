@@ -23,7 +23,7 @@ struct SaveData {
 
 static volatile u8* const saveMemory = reinterpret_cast<volatile u8*>(0x0E000000);
 
-static void saveProgress(int level, int xp, int maxHP)
+static void saveProgress(int level, int xp, int maxHP, bool kuramaUnlocked)
 {
     SaveData data;
     data.magic[0] = 'N'; data.magic[1] = 'S';
@@ -38,9 +38,11 @@ static void saveProgress(int level, int xp, int maxHP)
     const u8* bytes = reinterpret_cast<const u8*>(&data);
     for (unsigned int i = 0; i < sizeof(SaveData); ++i)
         saveMemory[i] = bytes[i];
+    saveMemory[16] = kuramaUnlocked ? 0x4B : 0x00;
+    saveMemory[17] = kuramaUnlocked ? 0x43 : 0x00;
 }
 
-static void loadProgress(int& level, int& xp, int& maxHP)
+static void loadProgress(int& level, int& xp, int& maxHP, bool& kuramaUnlocked)
 {
     SaveData data;
     u8* bytes = reinterpret_cast<u8*>(&data);
@@ -60,6 +62,7 @@ static void loadProgress(int& level, int& xp, int& maxHP)
         xp = data.xp;
         maxHP = storedMaxHP;
     }
+    kuramaUnlocked = (saveMemory[16] == 0x4B && saveMemory[17] == 0x43);
 }
 
 static void fillRect(u16* screen, int x, int y, int w, int h, u16 color)
@@ -256,7 +259,7 @@ static void drawNaruto(u16* screen, int x, int y, int frame)
 static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerMaxHP,
                              int chakra, int xp, int level, int enemyHP,
                              bool attackFlash, bool dodging, bool enemyFlash,
-                             int rasenganTimer)
+                             int rasenganTimer, bool kuramaMode)
 {
     fillRect(screen, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, RGB5(5, 7, 13));
     fillRect(screen, 0, 116, SCREEN_WIDTH, 44, RGB5(10, 12, 17));
@@ -288,6 +291,12 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerM
     drawHPLabel(screen, playerHP, playerMaxHP);
     drawChakraLabel(screen, chakra);
 
+    if (kuramaMode) {
+        fillRect(screen, narutoX + 5, 74, 22, 3, RGB5(31, 18, 2));
+        fillRect(screen, narutoX + 2, 82, 3, 25, RGB5(31, 13, 1));
+        fillRect(screen, narutoX + 27, 82, 3, 25, RGB5(31, 13, 1));
+        fillRect(screen, narutoX + 5, 109, 22, 3, RGB5(31, 18, 2));
+    }
     drawNaruto(screen, narutoX, 78, 2 * 3 + 1);
     if (rasenganTimer > 0) {
         const int orbX = narutoX + 31 + (10 - rasenganTimer) * 7;
@@ -383,9 +392,12 @@ int main()
     int playerMaxHP = 100;
     int xp = 0;
     int level = 1;
-    loadProgress(level, xp, playerMaxHP);
+    loadProgress(level, xp, playerMaxHP, kuramaUnlocked);
     bool battleRewarded = false;
     bool leveledUpThisBattle = false;
+    bool kuramaUnlocked = false;
+    bool kuramaMode = false;
+    int kuramaTimer = 0;
     int chakra = 100;
     int chakraRegenTimer = 0;
     int enemyHP = 100;
@@ -409,6 +421,7 @@ int main()
             if (dodgeFlashTimer > 0) --dodgeFlashTimer;
             if (enemyAttackFlashTimer > 0) --enemyAttackFlashTimer;
             if (rasenganTimer > 0) --rasenganTimer;
+            if (kuramaTimer > 0 && --kuramaTimer == 0) kuramaMode = false;
             if (++chakraRegenTimer >= 4) {
                 chakraRegenTimer = 0;
                 if (chakra < 100) ++chakra;
@@ -422,6 +435,11 @@ int main()
                 dodgeFlashTimer = 14;
             }
             if (enemyHP > 0 && playerHP > 0) {
+                if ((pressed & KEY_R) && kuramaUnlocked && !kuramaMode && chakra >= 50) {
+                    chakra -= 50;
+                    kuramaMode = true;
+                    kuramaTimer = 300;
+                }
                 if (keys & KEY_LEFT) {
                     --battleNarutoX;
                     if (battleNarutoX < 8) battleNarutoX = 8;
@@ -432,7 +450,7 @@ int main()
                 }
                 if ((pressed & KEY_A) && attackCooldown == 0 &&
                     battleNarutoX + 43 >= 178) {
-                    enemyHP -= 15;
+                    enemyHP -= kuramaMode ? 20 : 15;
                     if (enemyHP < 0) enemyHP = 0;
                     attackCooldown = 18;
                     attackFlashTimer = 6;
@@ -442,7 +460,7 @@ int main()
                 if ((pressed & KEY_L) && chakra >= 35 && rasenganTimer == 0) {
                     chakra -= 35;
                     rasenganTimer = 10;
-                    enemyHP -= 40;
+                    enemyHP -= kuramaMode ? 60 : 40;
                     if (enemyHP < 0) enemyHP = 0;
                 }
 
@@ -461,6 +479,7 @@ int main()
             // Award victory XP once, then level up every 100 XP.
             if (enemyHP <= 0 && !battleRewarded) {
                 battleRewarded = true;
+                if (!kuramaUnlocked) kuramaUnlocked = true;
                 xp += 50;
                 if (xp >= 100 && level < 10) {
                     xp -= 100;
@@ -469,7 +488,7 @@ int main()
                     playerMaxHP += 10;
                     playerHP = playerMaxHP;
                 }
-                saveProgress(level, xp, playerMaxHP);
+                saveProgress(level, xp, playerMaxHP, kuramaUnlocked);
             }
 
             if ((enemyHP <= 0 || playerHP <= 0) && (pressed & KEY_B)) {
@@ -482,7 +501,7 @@ int main()
             } else {
                 drawBattleScreen(screen, battleNarutoX, playerHP, playerMaxHP, chakra, xp, level,
                                  enemyHP, attackFlashTimer > 0, dodgeFlashTimer > 0,
-                                 enemyAttackFlashTimer > 0, rasenganTimer);
+                                 enemyAttackFlashTimer > 0, rasenganTimer, kuramaMode);
             }
             continue;
         }
@@ -493,6 +512,8 @@ int main()
             playerHP = playerMaxHP;
             battleRewarded = false;
             leveledUpThisBattle = false;
+            kuramaMode = false;
+            kuramaTimer = 0;
             chakra = 100;
             chakraRegenTimer = 0;
             enemyHP = 100;
@@ -505,7 +526,7 @@ int main()
             dodgeFlashTimer = 0;
             VBlankIntrWait();
             drawBattleScreen(screen, battleNarutoX, playerHP, playerMaxHP, chakra, xp, level,
-                             enemyHP, false, false, false, 0);
+                             enemyHP, false, false, false, 0, false);
             continue;
         }
 
