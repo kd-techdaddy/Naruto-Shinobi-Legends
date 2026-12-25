@@ -474,15 +474,11 @@ int main()
                 if (enemyAttackTimer > 0) --enemyAttackTimer;
                 if (enemyAttackTimer == 0) {
                     if (dodgeFlashTimer == 0) {
-                        playerHP -= 10;
+                        playerHP -= (enemyType == 0 ? 10 : 14);
                         if (playerHP < 0) playerHP = 0;
                         enemyAttackFlashTimer = 8;
-                        if (enemyType == 1) {
-                            playerHP -= 2;
-                            if (playerHP < 0) playerHP = 0;
-                        }
                     }
-                    enemyAttackTimer = 75;
+                    enemyAttackTimer = (enemyType == 0 ? 75 : 60);
                 }
             }
 
@@ -533,7 +529,7 @@ int main()
             rasenganTimer = 0;
             attackCooldown = 0;
             dodgeCooldown = 0;
-            enemyAttackTimer = 75;
+            enemyAttackTimer = (enemyType == 0 ? 75 : 60);
             enemyAttackFlashTimer = 0;
             attackFlashTimer = 0;
             dodgeFlashTimer = 0;
