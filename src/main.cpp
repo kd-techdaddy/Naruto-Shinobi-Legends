@@ -277,7 +277,7 @@ static void drawNaruto(u16* screen, int x, int y, int frame)
 static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerMaxHP,
                              int chakra, int xp, int level, int enemyHP, int enemyMaxHP,
                              int enemyType, bool attackFlash, bool dodging, bool enemyFlash,
-                             int rasenganTimer, bool kuramaMode)
+                             int rasenganTimer, bool kuramaMode, bool bossWarning)
 {
     fillRect(screen, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, RGB5(5, 7, 13));
     fillRect(screen, 0, 116, SCREEN_WIDTH, 44, RGB5(10, 12, 17));
@@ -329,6 +329,11 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerM
         fillRect(screen, narutoX + 3, 108, 24, 2, RGB5(10, 18, 31));
     if (enemyFlash)
         fillRect(screen, narutoX + 30, 83, 12, 18, RGB5(31, 5, 4));
+    if (bossWarning) {
+        fillRect(screen, 112, 108, 68, 4, RGB5(31, 3, 3));
+        fillRect(screen, 120, 104, 52, 2, RGB5(31, 18, 4));
+        fillRect(screen, 174, 72, 4, 36, RGB5(31, 5, 3));
+    }
 
     if (enemyHP <= 0) {
         fillRect(screen, 78, 48, 84, 16, RGB5(4, 22, 8));
@@ -431,6 +436,8 @@ int main()
     int enemyAttackFlashTimer = 0;
     int attackFlashTimer = 0;
     int dodgeFlashTimer = 0;
+    int bossSpecialTimer = 180;
+    int bossWarningTimer = 0;
 
     while (true) {
         scanKeys();
@@ -487,7 +494,7 @@ int main()
                     if (enemyHP < 0) enemyHP = 0;
                 }
 
-                // The enemy strikes periodically. A well-timed B dodge avoids damage.
+                // Regular enemy strikes; dodge with B to avoid the hit.
                 if (enemyAttackTimer > 0) --enemyAttackTimer;
                 if (enemyAttackTimer == 0) {
                     if (dodgeFlashTimer == 0) {
@@ -496,6 +503,25 @@ int main()
                         enemyAttackFlashTimer = 8;
                     }
                     enemyAttackTimer = (enemyType == 0 ? 75 : (enemyType == 1 ? 60 : 45));
+                }
+
+                // The boss telegraphs a heavy strike before dealing 30 damage.
+                if (enemyType == 2) {
+                    if (bossWarningTimer > 0) {
+                        --bossWarningTimer;
+                        if (bossWarningTimer == 0) {
+                            if (dodgeFlashTimer == 0) {
+                                playerHP -= 30;
+                                if (playerHP < 0) playerHP = 0;
+                                enemyAttackFlashTimer = 12;
+                            }
+                            bossSpecialTimer = 180;
+                        }
+                    } else if (bossSpecialTimer > 0) {
+                        --bossSpecialTimer;
+                        if (bossSpecialTimer == 0)
+                            bossWarningTimer = 30;
+                    }
                 }
             }
 
@@ -526,7 +552,7 @@ int main()
             } else {
                 drawBattleScreen(screen, battleNarutoX, playerHP, playerMaxHP, chakra, xp, level,
                                  enemyHP, enemyMaxHP, enemyType, attackFlashTimer > 0, dodgeFlashTimer > 0,
-                                 enemyAttackFlashTimer > 0, rasenganTimer, kuramaMode);
+                                 enemyAttackFlashTimer > 0, rasenganTimer, kuramaMode, bossWarningTimer > 0);
             }
             continue;
         }
@@ -551,9 +577,11 @@ int main()
             enemyAttackFlashTimer = 0;
             attackFlashTimer = 0;
             dodgeFlashTimer = 0;
+            bossSpecialTimer = 180;
+            bossWarningTimer = 0;
             VBlankIntrWait();
             drawBattleScreen(screen, battleNarutoX, playerHP, playerMaxHP, chakra, xp, level,
-                             enemyHP, enemyMaxHP, enemyType, false, false, false, 0, false);
+                             enemyHP, enemyMaxHP, enemyType, false, false, false, 0, false, false);
             continue;
         }
 
