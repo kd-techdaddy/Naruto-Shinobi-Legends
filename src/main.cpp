@@ -325,11 +325,7 @@ static void drawVictoryRewardScreen(u16* screen, int level, int xp,
     const u16 white = RGB5(27, 29, 25);
     const u16 green = RGB5(12, 31, 16);
     // Victory banner and reward details use the same compact pixel font as the HUD.
-    drawLevelChar(screen, 82, 33, 'L', gold);
-    drawLevelChar(screen, 86, 33, 'V', gold);
-    drawLevelChar(screen, 94, 33, '1', gold);
-    drawLevelChar(screen, 98, 33, '0', gold);
-    drawLevelChar(screen, 102, 33, '0', gold);
+    fillRect(screen, 86, 34, 68, 4, gold);
 
     drawLevelChar(screen, 58, 62, 'X', white);
     drawLevelChar(screen, 62, 62, 'P', white);
