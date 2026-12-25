@@ -47,9 +47,9 @@ static void loadProgress(int& level, int& xp, int& maxHP)
     for (unsigned int i = 0; i < sizeof(SaveData); ++i)
         bytes[i] = saveMemory[i];
 
-    const u8 checksum = data.magic[0] ^ data.magic[1] ^ data.magic[2] ^
-                        data.magic[3] ^ data.level ^ data.xp ^
-                        data.maxHPLow ^ data.maxHPHigh;
+    const u8 checksum = data.magic[0] ^ data.magic[1] ^
+                        data.magic[2] ^ data.magic[3] ^ data.level ^
+                        data.xp ^ data.maxHPLow ^ data.maxHPHigh;
     const int storedMaxHP = data.maxHPLow | (data.maxHPHigh << 8);
     if (data.magic[0] == 'N' && data.magic[1] == 'S' &&
         data.magic[2] == 'L' && data.magic[3] == '1' &&
@@ -62,7 +62,6 @@ static void loadProgress(int& level, int& xp, int& maxHP)
     }
 }
 
-
 static void fillRect(u16* screen, int x, int y, int w, int h, u16 color)
 {
     for (int py = y; py < y + h; ++py) {
@@ -71,6 +70,47 @@ static void fillRect(u16* screen, int x, int y, int w, int h, u16 color)
             if (px < 0 || px >= SCREEN_WIDTH) continue;
             screen[py * SCREEN_WIDTH + px] = color;
         }
+    }
+}
+
+// Compact 3x5 pixel lettering for the level label.
+static void drawLevelChar(u16* screen, int x, int y, char c, u16 color)
+{
+    static const u8 glyphs[12][5] = {
+        { 7, 5, 5, 5, 7 }, // 0
+        { 2, 6, 2, 2, 7 }, // 1
+        { 7, 1, 7, 4, 7 }, // 2
+        { 7, 1, 7, 1, 7 }, // 3
+        { 5, 5, 7, 1, 1 }, // 4
+        { 7, 4, 7, 1, 7 }, // 5
+        { 7, 4, 7, 5, 7 }, // 6
+        { 7, 1, 1, 1, 1 }, // 7
+        { 7, 5, 7, 5, 7 }, // 8
+        { 7, 5, 7, 1, 7 }, // 9
+        { 4, 4, 4, 4, 7 }, // L
+        { 5, 5, 5, 5, 2 }  // V
+    };
+    int index = 0;
+    if (c >= '0' && c <= '9') index = c - '0';
+    else if (c == 'L') index = 10;
+    else if (c == 'V') index = 11;
+    else return;
+    for (int row = 0; row < 5; ++row)
+        for (int col = 0; col < 3; ++col)
+            if (glyphs[index][row] & (1 << (2 - col)))
+                fillRect(screen, x + col, y + row, 1, 1, color);
+}
+
+static void drawLevelLabel(u16* screen, int level)
+{
+    const u16 gold = RGB5(31, 22, 4);
+    drawLevelChar(screen, 110, 34, 'L', gold);
+    drawLevelChar(screen, 114, 34, 'V', gold);
+    if (level >= 10) {
+        drawLevelChar(screen, 118, 34, '1', gold);
+        drawLevelChar(screen, 122, 34, '0', gold);
+    } else {
+        drawLevelChar(screen, 118, 34, static_cast<char>('0' + level), gold);
     }
 }
 
@@ -181,12 +221,13 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerM
     if (chakra > 0)
         fillRect(screen, 14, 26, (88 * chakra) / 100, 3, RGB5(7, 17, 31));
 
-    // Gold experience meter and level pips.
+    // Gold experience meter and visible numeric level.
     fillRect(screen, 12, 34, 92, 5, RGB5(2, 3, 4));
     if (xp > 0)
         fillRect(screen, 14, 35, (88 * xp) / 100, 3, RGB5(31, 22, 4));
     for (int i = 0; i < level && i < 10; ++i)
         fillRect(screen, 110 + i * 7, 14, 4, 5, RGB5(31, 22, 4));
+    drawLevelLabel(screen, level);
 
     drawNaruto(screen, narutoX, 78, 2 * 3 + 1);
     if (rasenganTimer > 0) {
