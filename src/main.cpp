@@ -325,7 +325,7 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerM
 }
 
 static void drawVictoryRewardScreen(u16* screen, int level, int xp,
-                                    int playerMaxHP, bool leveledUp)
+                                    int playerMaxHP, bool leveledUp, int xpReward)
 {
     fillRect(screen, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, RGB5(3, 8, 8));
     fillRect(screen, 22, 24, 196, 112, RGB5(5, 17, 10));
@@ -342,8 +342,9 @@ static void drawVictoryRewardScreen(u16* screen, int level, int xp,
     drawLevelChar(screen, 58, 62, 'X', white);
     drawLevelChar(screen, 62, 62, 'P', white);
     drawLevelChar(screen, 70, 62, '+', green);
-    drawLevelChar(screen, 76, 62, '5', green);
-    drawLevelChar(screen, 80, 62, '0', green);
+    drawLevelChar(screen, 76, 62, static_cast<char>('0' + (xpReward / 100) % 10), green);
+    drawLevelChar(screen, 80, 62, static_cast<char>('0' + (xpReward / 10) % 10), green);
+    drawLevelChar(screen, 84, 62, static_cast<char>('0' + xpReward % 10), green);
 
     drawLevelChar(screen, 58, 78, 'X', white);
     drawLevelChar(screen, 62, 78, 'P', white);
@@ -407,6 +408,7 @@ int main()
     int enemyMaxHP = 100;
     int enemyType = 0;
     int battlesWon = 0;
+    int currentXPReward = 50;
     int rasenganTimer = 0;
     int attackCooldown = 0;
     int dodgeCooldown = 0;
@@ -487,7 +489,8 @@ int main()
                 battleRewarded = true;
                 if (!kuramaUnlocked) kuramaUnlocked = true;
                 ++battlesWon;
-                xp += 50;
+                currentXPReward = enemyType == 0 ? 50 : 75;
+                xp += currentXPReward;
                 if (xp >= 100 && level < 10) {
                     xp -= 100;
                     ++level;
@@ -504,7 +507,7 @@ int main()
 
             VBlankIntrWait();
             if (enemyHP <= 0) {
-                drawVictoryRewardScreen(screen, level, xp, playerMaxHP, leveledUpThisBattle);
+                drawVictoryRewardScreen(screen, level, xp, playerMaxHP, leveledUpThisBattle, currentXPReward);
             } else {
                 drawBattleScreen(screen, battleNarutoX, playerHP, playerMaxHP, chakra, xp, level,
                                  enemyHP, enemyMaxHP, enemyType, attackFlashTimer > 0, dodgeFlashTimer > 0,
