@@ -282,7 +282,7 @@ static void drawNaruto(u16* screen, int x, int y, int frame)
 static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerMaxHP,
                              int chakra, int xp, int level, int enemyHP, int enemyMaxHP,
                              int enemyType, bool attackFlash, bool dodging, bool enemyFlash,
-                             int rasenganTimer, bool kuramaMode, bool bossWarning, bool bossPhase)
+                             int rasenganTimer, bool kuramaMode, bool bossWarning, bool bossPhase, bool bossFinisher)
 {
     fillRect(screen, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, RGB5(5, 7, 13));
     fillRect(screen, 0, 116, SCREEN_WIDTH, 44, RGB5(10, 12, 17));
@@ -331,6 +331,10 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerM
     if (bossPhase) {
         fillRect(screen, 166, 68, 25, 3, RGB5(31, 8, 2));
         fillRect(screen, 170, 64, 17, 2, RGB5(31, 25, 4));
+    }
+    if (bossFinisher) {
+        fillRect(screen, 163, 60, 30, 3, RGB5(31, 3, 2));
+        fillRect(screen, 168, 56, 20, 3, RGB5(31, 24, 3));
     }
     if (attackFlash)
         fillRect(screen, narutoX + 29, 91, 15, 8, RGB5(31, 25, 8));
@@ -445,7 +449,7 @@ int main()
     int enemyAttackFlashTimer = 0;
     int attackFlashTimer = 0;
     int dodgeFlashTimer = 0;
-    int bossSpecialTimer = 180;
+    int bossSpecialTimer = bossFinisher ? 100 : (bossPhase ? 120 : 180);
     int bossWarningTimer = 0;
 
     while (true) {
@@ -468,9 +472,9 @@ int main()
 
             if ((pressed & KEY_B) && dodgeCooldown == 0 &&
                 enemyHP > 0 && playerHP > 0) {
-                battleNarutoX -= 20;
+                battleNarutoX -= 24;
                 if (battleNarutoX < 8) battleNarutoX = 8;
-                dodgeCooldown = 36;
+                dodgeCooldown = 30;
                 dodgeFlashTimer = 14;
             }
             if (enemyHP > 0 && playerHP > 0) {
@@ -480,18 +484,18 @@ int main()
                     kuramaTimer = 300;
                 }
                 if (keys & KEY_LEFT) {
-                    --battleNarutoX;
+                    battleNarutoX -= 2;
                     if (battleNarutoX < 8) battleNarutoX = 8;
                 }
                 if (keys & KEY_RIGHT) {
-                    ++battleNarutoX;
+                    battleNarutoX += 2;
                     if (battleNarutoX > 136) battleNarutoX = 136;
                 }
                 if ((pressed & KEY_A) && attackCooldown == 0 &&
                     battleNarutoX + 43 >= 178) {
                     enemyHP -= kuramaMode ? 20 : 15;
                     if (enemyHP < 0) enemyHP = 0;
-                    attackCooldown = 18;
+                    attackCooldown = 14;
                     attackFlashTimer = 6;
                 }
 
@@ -517,11 +521,12 @@ int main()
                 // The boss telegraphs a heavy strike before dealing 30 damage.
                 if (enemyType == 2) {
                     const bool bossPhase = enemyHP * 2 <= enemyMaxHP;
+                    const bool bossFinisher = enemyHP * 5 <= enemyMaxHP;
                     if (bossWarningTimer > 0) {
                         --bossWarningTimer;
                         if (bossWarningTimer == 0) {
                             if (dodgeFlashTimer == 0) {
-                                playerHP -= bossPhase ? 40 : 30;
+                                playerHP -= bossFinisher ? 55 : (bossPhase ? 40 : 30);
                                 if (playerHP < 0) playerHP = 0;
                                 enemyAttackFlashTimer = 12;
                             }
@@ -530,7 +535,7 @@ int main()
                     } else if (bossSpecialTimer > 0) {
                         --bossSpecialTimer;
                         if (bossSpecialTimer == 0)
-                            bossWarningTimer = 30;
+                            bossWarningTimer = bossFinisher ? 24 : 30;
                     }
                 }
             }
@@ -562,7 +567,7 @@ int main()
             } else {
                 drawBattleScreen(screen, battleNarutoX, playerHP, playerMaxHP, chakra, xp, level,
                                  enemyHP, enemyMaxHP, enemyType, attackFlashTimer > 0, dodgeFlashTimer > 0,
-                                 enemyAttackFlashTimer > 0, rasenganTimer, kuramaMode, bossWarningTimer > 0, enemyType == 2 && enemyHP * 2 <= enemyMaxHP);
+                                 enemyAttackFlashTimer > 0, rasenganTimer, kuramaMode, bossWarningTimer > 0, enemyType == 2 && enemyHP * 2 <= enemyMaxHP, enemyType == 2 && enemyHP * 5 <= enemyMaxHP);
             }
             continue;
         }
@@ -591,21 +596,21 @@ int main()
             bossWarningTimer = 0;
             VBlankIntrWait();
             drawBattleScreen(screen, battleNarutoX, playerHP, playerMaxHP, chakra, xp, level,
-                             enemyHP, enemyMaxHP, enemyType, false, false, false, 0, false, false, false);
+                             enemyHP, enemyMaxHP, enemyType, false, false, false, 0, false, false, false, false);
             continue;
         }
 
         int nextX = playerX;
-        if (keys & KEY_LEFT)  { --nextX; facing = 1; }
-        if (keys & KEY_RIGHT) { ++nextX; facing = 2; }
+        if (keys & KEY_LEFT)  { nextX -= 2; facing = 1; }
+        if (keys & KEY_RIGHT) { nextX += 2; facing = 2; }
         if (nextX < 0) nextX = 0;
         if (nextX > SCREEN_WIDTH - 32) nextX = SCREEN_WIDTH - 32;
         if (!overlapsObstacle(nextX, playerY) &&
             !overlapsEnemy(nextX, playerY, enemyX, enemyY)) playerX = nextX;
 
         int nextY = playerY;
-        if (keys & KEY_UP)   { --nextY; facing = 3; }
-        if (keys & KEY_DOWN) { ++nextY; facing = 0; }
+        if (keys & KEY_UP)   { nextY -= 2; facing = 3; }
+        if (keys & KEY_DOWN) { nextY += 2; facing = 0; }
         if (nextY < 0) nextY = 0;
         if (nextY > SCREEN_HEIGHT - 32) nextY = SCREEN_HEIGHT - 32;
         if (!overlapsObstacle(playerX, nextY) &&
@@ -613,7 +618,7 @@ int main()
 
         const bool moving = (keys & (KEY_LEFT | KEY_RIGHT | KEY_UP | KEY_DOWN)) != 0;
         if (moving) {
-            if (++walkTimer >= 8) {
+            if (++walkTimer >= 6) {
                 walkTimer = 0;
                 walkFrame = (walkFrame + 1) % 3;
             }
