@@ -472,9 +472,9 @@ int main()
 
             if ((pressed & KEY_B) && dodgeCooldown == 0 &&
                 enemyHP > 0 && playerHP > 0) {
-                battleNarutoX -= 24;
+                battleNarutoX -= 32;
                 if (battleNarutoX < 8) battleNarutoX = 8;
-                dodgeCooldown = 30;
+                dodgeCooldown = 24;
                 dodgeFlashTimer = 14;
             }
             if (enemyHP > 0 && playerHP > 0) {
@@ -484,11 +484,11 @@ int main()
                     kuramaTimer = 300;
                 }
                 if (keys & KEY_LEFT) {
-                    battleNarutoX -= 2;
+                    battleNarutoX -= 4;
                     if (battleNarutoX < 8) battleNarutoX = 8;
                 }
                 if (keys & KEY_RIGHT) {
-                    battleNarutoX += 2;
+                    battleNarutoX += 4;
                     if (battleNarutoX > 136) battleNarutoX = 136;
                 }
                 if ((pressed & KEY_A) && attackCooldown == 0 &&
@@ -601,16 +601,16 @@ int main()
         }
 
         int nextX = playerX;
-        if (keys & KEY_LEFT)  { nextX -= 2; facing = 1; }
-        if (keys & KEY_RIGHT) { nextX += 2; facing = 2; }
+        if (keys & KEY_LEFT)  { nextX -= 4; facing = 1; }
+        if (keys & KEY_RIGHT) { nextX += 4; facing = 2; }
         if (nextX < 0) nextX = 0;
         if (nextX > SCREEN_WIDTH - 32) nextX = SCREEN_WIDTH - 32;
         if (!overlapsObstacle(nextX, playerY) &&
             !overlapsEnemy(nextX, playerY, enemyX, enemyY)) playerX = nextX;
 
         int nextY = playerY;
-        if (keys & KEY_UP)   { nextY -= 2; facing = 3; }
-        if (keys & KEY_DOWN) { nextY += 2; facing = 0; }
+        if (keys & KEY_UP)   { nextY -= 4; facing = 3; }
+        if (keys & KEY_DOWN) { nextY += 4; facing = 0; }
         if (nextY < 0) nextY = 0;
         if (nextY > SCREEN_HEIGHT - 32) nextY = SCREEN_HEIGHT - 32;
         if (!overlapsObstacle(playerX, nextY) &&
@@ -618,7 +618,7 @@ int main()
 
         const bool moving = (keys & (KEY_LEFT | KEY_RIGHT | KEY_UP | KEY_DOWN)) != 0;
         if (moving) {
-            if (++walkTimer >= 6) {
+            if (++walkTimer >= 4) {
                 walkTimer = 0;
                 walkFrame = (walkFrame + 1) % 3;
             }
