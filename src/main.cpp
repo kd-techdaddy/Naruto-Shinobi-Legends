@@ -223,7 +223,7 @@ static void drawBattlefield(u16* screen)
         drawObstacle(screen, obstacles[i], i == 1);
 }
 
-static void drawEnemy(u16* screen, int x, int y, int type, int animFrame = 0)
+static void drawEnemy(u16* screen, int x, int y, int type, int animFrame = 0, bool attacking = false)
 {
     const u16 body = type == 0 ? RGB5(8, 13, 19) :
                      (type == 1 ? RGB5(9, 22, 12) : RGB5(18, 5, 12));
@@ -242,8 +242,8 @@ static void drawEnemy(u16* screen, int x, int y, int type, int animFrame = 0)
         fillRect(screen, x + 2, y + 7, 14, 15, enraged ? RGB5(28, 5, 3) : body);
         fillRect(screen, x + 5, y + 3, 8, 8, enraged ? RGB5(31, 15, 4) : head);
         fillRect(screen, x + 6, y + 5, 6, 3, enraged ? RGB5(31, 31, 18) : highlight);
-        fillRect(screen, x + 1, y + 12, 3, 8, enraged ? RGB5(31, 27, 4) : RGB5(31, 18, 4));
-        fillRect(screen, x + 14, y + 12, 3, 8, enraged ? RGB5(31, 27, 4) : RGB5(31, 18, 4));
+        fillRect(screen, x + (attacking ? -5 : 1), y + 12, attacking ? 9 : 3, 8, enraged ? RGB5(31, 27, 4) : RGB5(31, 18, 4));
+        fillRect(screen, x + (attacking ? 14 : 14), y + 12, attacking ? 9 : 3, 8, enraged ? RGB5(31, 27, 4) : RGB5(31, 18, 4));
         fillRect(screen, x + 3, y + 22, 5, 4, RGB5(3, 2, 5));
         fillRect(screen, x + 11, y + 22, 5, 4, RGB5(3, 2, 5));
         return;
@@ -254,8 +254,8 @@ static void drawEnemy(u16* screen, int x, int y, int type, int animFrame = 0)
     fillRect(screen, x + 4, y + 10, 10, 8, body);
     // Animated arms and feet make the shinobi look alive while patrolling.
     const int step = (animFrame & 1) ? 2 : 0;
-    fillRect(screen, x + 1, y + 11 + step, 3, 7, body);
-    fillRect(screen, x + 14, y + 11 + (2 - step), 3, 7, body);
+    fillRect(screen, attacking ? x - 5 : x + 1, y + 11 + step, attacking ? 9 : 3, 7, body);
+    fillRect(screen, x + 14, y + 11 + (2 - step), attacking ? 9 : 3, 7, body);
     fillRect(screen, x + 2 + step, y + 21, 5, 4, RGB5(2, 3, 5));
     fillRect(screen, x + 10 + (2 - step), y + 21, 5, 4, RGB5(2, 3, 5));
     if (type == 0) {
@@ -293,7 +293,7 @@ static void drawNaruto(u16* screen, int x, int y, int frame)
 static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerMaxHP,
                              int chakra, int xp, int level, int enemyHP, int enemyMaxHP,
                              int enemyType, bool attackFlash, bool dodging, bool enemyFlash,
-                             int rasenganTimer, int battleJumpTimer, bool kuramaMode, bool bossWarning, bool bossPhase, bool bossFinisher)
+                             int rasenganTimer, int battleJumpTimer, int enemyAttackWindupTimer, bool kuramaMode, bool bossWarning, bool bossPhase, bool bossFinisher)
 {
     fillRect(screen, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, RGB5(5, 7, 13));
     fillRect(screen, 0, 116, SCREEN_WIDTH, 44, RGB5(10, 12, 17));
@@ -341,7 +341,14 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerM
         fillRect(screen, orbX + 3, 83, 7, 19, RGB5(17, 27, 31));
         fillRect(screen, orbX + 4, 88, 5, 5, RGB5(31, 31, 31));
     }
-    drawEnemy(screen, 178, 78, enemyType == 2 && bossPhase ? 3 : enemyType);
+    drawEnemy(screen, 178, 78, enemyType == 2 && bossPhase ? 3 : enemyType, 0, enemyAttackWindupTimer > 0);
+    if (enemyAttackWindupTimer > 0) {
+        // Bright warning pulse and forward strike streak make the attack readable.
+        const bool pulse = (enemyAttackWindupTimer / 3) & 1;
+        fillRect(screen, 180, 68, 13, 3, pulse ? RGB5(31, 5, 3) : RGB5(31, 22, 4));
+        fillRect(screen, 171, 86, 7, 3, RGB5(31, 10, 3));
+        fillRect(screen, 166, 90, 6, 2, RGB5(31, 22, 5));
+    }
     if (bossPhase) {
         fillRect(screen, 166, 68, 25, 3, RGB5(31, 8, 2));
         fillRect(screen, 170, 64, 17, 2, RGB5(31, 25, 4));
@@ -465,6 +472,7 @@ int main()
     int attackCooldown = 0;
     int dodgeCooldown = 0;
     int enemyAttackTimer = 75;
+    int enemyAttackWindupTimer = 0;
     int enemyAttackFlashTimer = 0;
     int attackFlashTimer = 0;
     int dodgeFlashTimer = 0;
@@ -529,15 +537,21 @@ int main()
                     if (enemyHP < 0) enemyHP = 0;
                 }
 
-                // Regular enemy strikes; dodge with B to avoid the hit.
-                if (enemyAttackTimer > 0) --enemyAttackTimer;
-                if (enemyAttackTimer == 0) {
-                    if (dodgeFlashTimer == 0 && battleJumpTimer == 0) {
-                        playerHP -= (enemyType == 0 ? 10 : (enemyType == 1 ? 14 : 20));
-                        if (playerHP < 0) playerHP = 0;
-                        enemyAttackFlashTimer = 8;
+                // Enemies telegraph each regular strike before the hit lands.
+                // B dodges backward and Up jumps during this visible wind-up.
+                if (enemyAttackWindupTimer > 0) {
+                    --enemyAttackWindupTimer;
+                    if (enemyAttackWindupTimer == 0) {
+                        if (dodgeFlashTimer == 0 && battleJumpTimer == 0) {
+                            playerHP -= (enemyType == 0 ? 10 : (enemyType == 1 ? 14 : 20));
+                            if (playerHP < 0) playerHP = 0;
+                            enemyAttackFlashTimer = 8;
+                        }
+                        enemyAttackTimer = (enemyType == 0 ? 75 : (enemyType == 1 ? 60 : (enemyHP * 2 <= enemyMaxHP ? 30 : 45)));
                     }
-                    enemyAttackTimer = (enemyType == 0 ? 75 : (enemyType == 1 ? 60 : (enemyHP * 2 <= enemyMaxHP ? 30 : 45)));
+                } else {
+                    if (enemyAttackTimer > 0) --enemyAttackTimer;
+                    if (enemyAttackTimer == 0) enemyAttackWindupTimer = 18;
                 }
 
                 // The boss telegraphs a heavy strike before dealing 30 damage.
@@ -589,7 +603,7 @@ int main()
             } else {
                 drawBattleScreen(screen, battleNarutoX, playerHP, playerMaxHP, chakra, xp, level,
                                  enemyHP, enemyMaxHP, enemyType, attackFlashTimer > 0, dodgeFlashTimer > 0,
-                                 enemyAttackFlashTimer > 0, rasenganTimer, battleJumpTimer, kuramaMode, bossWarningTimer > 0, enemyType == 2 && enemyHP * 2 <= enemyMaxHP, enemyType == 2 && enemyHP * 5 <= enemyMaxHP);
+                                 enemyAttackFlashTimer > 0, rasenganTimer, battleJumpTimer, enemyAttackWindupTimer, kuramaMode, bossWarningTimer > 0, enemyType == 2 && enemyHP * 2 <= enemyMaxHP, enemyType == 2 && enemyHP * 5 <= enemyMaxHP);
             }
             continue;
         }
@@ -612,6 +626,7 @@ int main()
             attackCooldown = 0;
             dodgeCooldown = 0;
             enemyAttackTimer = (enemyType == 0 ? 75 : (enemyType == 1 ? 60 : 45));
+            enemyAttackWindupTimer = 0;
             enemyAttackFlashTimer = 0;
             attackFlashTimer = 0;
             dodgeFlashTimer = 0;
@@ -619,7 +634,7 @@ int main()
             bossWarningTimer = 0;
             VBlankIntrWait();
             drawBattleScreen(screen, battleNarutoX, playerHP, playerMaxHP, chakra, xp, level,
-                             enemyHP, enemyMaxHP, enemyType, false, false, false, 0, 0, false, false, false, false);
+                             enemyHP, enemyMaxHP, enemyType, false, false, false, 0, 0, 0, false, false, false, false);
             continue;
         }
 
