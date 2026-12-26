@@ -331,7 +331,7 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerM
         fillRect(screen, narutoX + 27, 82, 3, 25, RGB5(31, 13, 1));
         fillRect(screen, narutoX + 5, 109, 22, 3, RGB5(31, 18, 2));
     }
-    const int jumpHeight = battleJumpTimer > 0 ? (battleJumpTimer < 10 ? battleJumpTimer : 20 - battleJumpTimer) : 0;
+    const int jumpHeight = battleJumpTimer > 0 ? (battleJumpTimer < 7 ? battleJumpTimer : 14 - battleJumpTimer) : 0;
     drawNaruto(screen, narutoX, 78 - jumpHeight, 2 * 3 + 1);
     if (battleJumpTimer > 0)
         fillRect(screen, narutoX + 5, 111, 22, 2, RGB5(5, 7, 10));
@@ -491,7 +491,7 @@ int main()
             }
 
             if ((pressed & KEY_UP) && battleJumpTimer == 0 && enemyHP > 0 && playerHP > 0)
-                battleJumpTimer = 20;
+                battleJumpTimer = 14;
             if ((pressed & KEY_B) && dodgeCooldown == 0 &&
                 enemyHP > 0 && playerHP > 0) {
                 battleNarutoX -= 32;
@@ -625,21 +625,21 @@ int main()
 
         if (explorationJumpTimer > 0) --explorationJumpTimer;
         if ((pressed & KEY_B) && explorationJumpTimer == 0)
-            explorationJumpTimer = 20;
+            explorationJumpTimer = 14;
 
         // The enemy patrols until Naruto gets close, then pursues him.
-        if (++enemyMoveTimer >= 5) {
+        if (++enemyMoveTimer >= 3) {
             enemyMoveTimer = 0;
             ++enemyAnimFrame;
             const int dx = playerX - enemyX;
             const int dy = playerY - enemyY;
             if (dx * dx + dy * dy < 80 * 80) {
-                if (dx > 3) enemyX += 2;
-                else if (dx < -3) enemyX -= 2;
-                if (dy > 3) enemyY += 2;
-                else if (dy < -3) enemyY -= 2;
+                if (dx > 3) enemyX += 3;
+                else if (dx < -3) enemyX -= 3;
+                if (dy > 3) enemyY += 3;
+                else if (dy < -3) enemyY -= 3;
             } else {
-                enemyX += enemyPatrolDirection * 2;
+                enemyX += enemyPatrolDirection * 3;
                 if (enemyX >= 208) enemyPatrolDirection = -1;
                 if (enemyX <= 166) enemyPatrolDirection = 1;
             }
@@ -679,7 +679,7 @@ int main()
         const int frame = facing * 3 + walkFrame;
         VBlankIntrWait();
         drawBattlefield(screen);
-        const int explorationJumpHeight = explorationJumpTimer > 0 ? (explorationJumpTimer < 10 ? explorationJumpTimer : 20 - explorationJumpTimer) : 0;
+        const int explorationJumpHeight = explorationJumpTimer > 0 ? (explorationJumpTimer < 7 ? explorationJumpTimer : 14 - explorationJumpTimer) : 0;
         drawEnemy(screen, enemyX, enemyY, battlesWon % 3, enemyAnimFrame);
         if (enemyNearby(playerX, playerY, enemyX, enemyY))
             fillRect(screen, enemyX + 7, enemyY - 5, 4, 3, RGB5(31, 25, 3));
