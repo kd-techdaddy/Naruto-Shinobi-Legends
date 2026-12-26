@@ -223,7 +223,7 @@ static void drawBattlefield(u16* screen)
         drawObstacle(screen, obstacles[i], i == 1);
 }
 
-static void drawEnemy(u16* screen, int x, int y, int type)
+static void drawEnemy(u16* screen, int x, int y, int type, int animFrame = 0)
 {
     const u16 body = type == 0 ? RGB5(8, 13, 19) :
                      (type == 1 ? RGB5(9, 22, 12) : RGB5(18, 5, 12));
@@ -252,8 +252,19 @@ static void drawEnemy(u16* screen, int x, int y, int type)
     fillRect(screen, x + 5, y + 2, 8, 7, head);
     fillRect(screen, x + 6, y + 4, 6, 3, highlight);
     fillRect(screen, x + 4, y + 10, 10, 8, body);
-    fillRect(screen, x + 2, y + 21, 5, 4, RGB5(2, 3, 5));
-    fillRect(screen, x + 11, y + 21, 5, 4, RGB5(2, 3, 5));
+    // Animated arms and feet make the shinobi look alive while patrolling.
+    const int step = (animFrame & 1) ? 2 : 0;
+    fillRect(screen, x + 1, y + 11 + step, 3, 7, body);
+    fillRect(screen, x + 14, y + 11 + (2 - step), 3, 7, body);
+    fillRect(screen, x + 2 + step, y + 21, 5, 4, RGB5(2, 3, 5));
+    fillRect(screen, x + 10 + (2 - step), y + 21, 5, 4, RGB5(2, 3, 5));
+    if (type == 0) {
+        fillRect(screen, x + 5, y + 8, 8, 2, RGB5(24, 24, 25));
+        fillRect(screen, x + 7, y + 5, 2, 1, RGB5(31, 8, 6));
+    } else {
+        fillRect(screen, x + 5, y + 8, 8, 2, RGB5(21, 29, 12));
+        fillRect(screen, x + 8, y + 9, 2, 5, RGB5(24, 31, 13));
+    }
 }
 
 static bool enemyNearby(int px, int py, int ex, int ey)
@@ -320,7 +331,10 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerM
         fillRect(screen, narutoX + 27, 82, 3, 25, RGB5(31, 13, 1));
         fillRect(screen, narutoX + 5, 109, 22, 3, RGB5(31, 18, 2));
     }
-    drawNaruto(screen, narutoX, 78, 2 * 3 + 1);
+    const int jumpHeight = battleJumpTimer > 0 ? (battleJumpTimer < 14 ? battleJumpTimer : 28 - battleJumpTimer) : 0;
+    drawNaruto(screen, narutoX, 78 - jumpHeight, 2 * 3 + 1);
+    if (battleJumpTimer > 0)
+        fillRect(screen, narutoX + 5, 111, 22, 2, RGB5(5, 7, 10));
     if (rasenganTimer > 0) {
         const int orbX = narutoX + 31 + (10 - rasenganTimer) * 7;
         fillRect(screen, orbX, 86, 13, 13, RGB5(8, 20, 31));
@@ -420,8 +434,13 @@ int main()
     int walkTimer = 0;
     int walkFrame = 1;
     int facing = 0;
-    const int enemyX = 190;
-    const int enemyY = 66;
+    int enemyX = 190;
+    int enemyY = 66;
+    int enemyPatrolDirection = 1;
+    int enemyMoveTimer = 0;
+    int enemyAnimFrame = 0;
+    int explorationJumpTimer = 0;
+    int battleJumpTimer = 0;
     bool inBattle = false;
 
     int battleNarutoX = 28;
@@ -464,12 +483,15 @@ int main()
             if (dodgeFlashTimer > 0) --dodgeFlashTimer;
             if (enemyAttackFlashTimer > 0) --enemyAttackFlashTimer;
             if (rasenganTimer > 0) --rasenganTimer;
+            if (battleJumpTimer > 0) --battleJumpTimer;
             if (kuramaTimer > 0 && --kuramaTimer == 0) kuramaMode = false;
             if (++chakraRegenTimer >= 4) {
                 chakraRegenTimer = 0;
                 if (chakra < 100) ++chakra;
             }
 
+            if ((pressed & KEY_UP) && battleJumpTimer == 0 && enemyHP > 0 && playerHP > 0)
+                battleJumpTimer = 28;
             if ((pressed & KEY_B) && dodgeCooldown == 0 &&
                 enemyHP > 0 && playerHP > 0) {
                 battleNarutoX -= 32;
@@ -510,7 +532,7 @@ int main()
                 // Regular enemy strikes; dodge with B to avoid the hit.
                 if (enemyAttackTimer > 0) --enemyAttackTimer;
                 if (enemyAttackTimer == 0) {
-                    if (dodgeFlashTimer == 0) {
+                    if (dodgeFlashTimer == 0 && battleJumpTimer == 0) {
                         playerHP -= (enemyType == 0 ? 10 : (enemyType == 1 ? 14 : 20));
                         if (playerHP < 0) playerHP = 0;
                         enemyAttackFlashTimer = 8;
@@ -525,7 +547,7 @@ int main()
                     if (bossWarningTimer > 0) {
                         --bossWarningTimer;
                         if (bossWarningTimer == 0) {
-                            if (dodgeFlashTimer == 0) {
+                            if (dodgeFlashTimer == 0 && battleJumpTimer == 0) {
                                 playerHP -= bossFinisher ? 55 : (bossPhase ? 40 : 30);
                                 if (playerHP < 0) playerHP = 0;
                                 enemyAttackFlashTimer = 12;
@@ -575,6 +597,7 @@ int main()
         if (enemyNearby(playerX, playerY, enemyX, enemyY) && (pressed & KEY_A)) {
             inBattle = true;
             battleNarutoX = 28;
+            battleJumpTimer = 0;
             playerHP = playerMaxHP;
             battleRewarded = false;
             leveledUpThisBattle = false;
@@ -600,12 +623,38 @@ int main()
             continue;
         }
 
+        if (explorationJumpTimer > 0) --explorationJumpTimer;
+        if ((pressed & KEY_B) && explorationJumpTimer == 0)
+            explorationJumpTimer = 28;
+
+        // The enemy patrols until Naruto gets close, then pursues him.
+        if (++enemyMoveTimer >= 8) {
+            enemyMoveTimer = 0;
+            ++enemyAnimFrame;
+            const int dx = playerX - enemyX;
+            const int dy = playerY - enemyY;
+            if (dx * dx + dy * dy < 80 * 80) {
+                if (dx > 3) enemyX += 1;
+                else if (dx < -3) enemyX -= 1;
+                if (dy > 3) enemyY += 1;
+                else if (dy < -3) enemyY -= 1;
+            } else {
+                enemyX += enemyPatrolDirection;
+                if (enemyX >= 208) enemyPatrolDirection = -1;
+                if (enemyX <= 166) enemyPatrolDirection = 1;
+            }
+            if (enemyX < 150) enemyX = 150;
+            if (enemyX > 214) enemyX = 214;
+            if (enemyY < 8) enemyY = 8;
+            if (enemyY > 126) enemyY = 126;
+        }
+
         int nextX = playerX;
         if (keys & KEY_LEFT)  { nextX -= 4; facing = 1; }
         if (keys & KEY_RIGHT) { nextX += 4; facing = 2; }
         if (nextX < 0) nextX = 0;
         if (nextX > SCREEN_WIDTH - 32) nextX = SCREEN_WIDTH - 32;
-        if (!overlapsObstacle(nextX, playerY) &&
+        if ((explorationJumpTimer > 0 || !overlapsObstacle(nextX, playerY)) &&
             !overlapsEnemy(nextX, playerY, enemyX, enemyY)) playerX = nextX;
 
         int nextY = playerY;
@@ -613,7 +662,7 @@ int main()
         if (keys & KEY_DOWN) { nextY += 4; facing = 0; }
         if (nextY < 0) nextY = 0;
         if (nextY > SCREEN_HEIGHT - 32) nextY = SCREEN_HEIGHT - 32;
-        if (!overlapsObstacle(playerX, nextY) &&
+        if ((explorationJumpTimer > 0 || !overlapsObstacle(playerX, nextY)) &&
             !overlapsEnemy(playerX, nextY, enemyX, enemyY)) playerY = nextY;
 
         const bool moving = (keys & (KEY_LEFT | KEY_RIGHT | KEY_UP | KEY_DOWN)) != 0;
@@ -630,10 +679,13 @@ int main()
         const int frame = facing * 3 + walkFrame;
         VBlankIntrWait();
         drawBattlefield(screen);
-        drawEnemy(screen, enemyX, enemyY, battlesWon % 3);
+        const int explorationJumpHeight = explorationJumpTimer > 0 ? (explorationJumpTimer < 14 ? explorationJumpTimer : 28 - explorationJumpTimer) : 0;
+        drawEnemy(screen, enemyX, enemyY, battlesWon % 3, enemyAnimFrame);
         if (enemyNearby(playerX, playerY, enemyX, enemyY))
             fillRect(screen, enemyX + 7, enemyY - 5, 4, 3, RGB5(31, 25, 3));
-        drawNaruto(screen, playerX, playerY, frame);
+        drawNaruto(screen, playerX, playerY - explorationJumpHeight, frame);
+        if (explorationJumpTimer > 0)
+            fillRect(screen, playerX + 5, playerY + 29, 22, 2, RGB5(5, 7, 10));
     }
     return 0;
 }
