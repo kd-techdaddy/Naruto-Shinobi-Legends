@@ -293,7 +293,7 @@ static void drawNaruto(u16* screen, int x, int y, int frame)
 static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerMaxHP,
                              int chakra, int xp, int level, int enemyHP, int enemyMaxHP,
                              int enemyType, bool attackFlash, bool dodging, bool enemyFlash,
-                             int rasenganTimer, bool kuramaMode, bool bossWarning, bool bossPhase, bool bossFinisher)
+                             int rasenganTimer, int battleJumpTimer, bool kuramaMode, bool bossWarning, bool bossPhase, bool bossFinisher)
 {
     fillRect(screen, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, RGB5(5, 7, 13));
     fillRect(screen, 0, 116, SCREEN_WIDTH, 44, RGB5(10, 12, 17));
@@ -589,7 +589,7 @@ int main()
             } else {
                 drawBattleScreen(screen, battleNarutoX, playerHP, playerMaxHP, chakra, xp, level,
                                  enemyHP, enemyMaxHP, enemyType, attackFlashTimer > 0, dodgeFlashTimer > 0,
-                                 enemyAttackFlashTimer > 0, rasenganTimer, kuramaMode, bossWarningTimer > 0, enemyType == 2 && enemyHP * 2 <= enemyMaxHP, enemyType == 2 && enemyHP * 5 <= enemyMaxHP);
+                                 enemyAttackFlashTimer > 0, rasenganTimer, battleJumpTimer, kuramaMode, bossWarningTimer > 0, enemyType == 2 && enemyHP * 2 <= enemyMaxHP, enemyType == 2 && enemyHP * 5 <= enemyMaxHP);
             }
             continue;
         }
@@ -619,7 +619,7 @@ int main()
             bossWarningTimer = 0;
             VBlankIntrWait();
             drawBattleScreen(screen, battleNarutoX, playerHP, playerMaxHP, chakra, xp, level,
-                             enemyHP, enemyMaxHP, enemyType, false, false, false, 0, false, false, false, false);
+                             enemyHP, enemyMaxHP, enemyType, false, false, false, 0, 0, false, false, false, false);
             continue;
         }
 
