@@ -80,24 +80,12 @@ static void fillRect(u16* screen, int x, int y, int w, int h, u16 color)
 static void drawLevelChar(u16* screen, int x, int y, char c, u16 color)
 {
     static const u8 glyphs[18][5] = {
-        { 7, 5, 5, 5, 7 }, // 0
-        { 2, 6, 2, 2, 7 }, // 1
-        { 7, 1, 7, 4, 7 }, // 2
-        { 7, 1, 7, 1, 7 }, // 3
-        { 5, 5, 7, 1, 1 }, // 4
-        { 7, 4, 7, 1, 7 }, // 5
-        { 7, 4, 7, 5, 7 }, // 6
-        { 7, 1, 1, 1, 1 }, // 7
-        { 7, 5, 7, 5, 7 }, // 8
-        { 7, 5, 7, 1, 7 }, // 9
-        { 4, 4, 4, 4, 7 }, // L
-        { 5, 5, 5, 5, 2 }, // V
-        { 5, 5, 7, 5, 5 }, // H
-        { 4, 4, 4, 4, 7 }, // P (compact)
-        { 0, 1, 2, 4, 0 }, // /
-        { 7, 4, 4, 4, 7 }, // C
-        { 5, 5, 2, 5, 5 }, // X
-        { 0, 2, 7, 2, 0 }  // +
+        { 7, 5, 5, 5, 7 }, { 2, 6, 2, 2, 7 }, { 7, 1, 7, 4, 7 },
+        { 7, 1, 7, 1, 7 }, { 5, 5, 7, 1, 1 }, { 7, 4, 7, 1, 7 },
+        { 7, 4, 7, 5, 7 }, { 7, 1, 1, 1, 1 }, { 7, 5, 7, 5, 7 },
+        { 7, 5, 7, 1, 7 }, { 4, 4, 4, 4, 7 }, { 5, 5, 5, 5, 2 },
+        { 5, 5, 7, 5, 5 }, { 4, 4, 4, 4, 7 }, { 0, 1, 2, 4, 0 },
+        { 7, 4, 4, 4, 7 }, { 5, 5, 2, 5, 5 }, { 0, 2, 7, 2, 0 }
     };
     int index = 0;
     if (c >= '0' && c <= '9') index = c - '0';
@@ -199,6 +187,21 @@ static bool overlapsEnemy(int spriteX, int spriteY, int enemyX, int enemyY)
            playerTop < enemyBottom && playerBottom > enemyTop;
 }
 
+// Enemy body collision uses its visible torso/legs footprint, not the full sprite.
+static bool enemyOverlapsObstacle(int enemyX, int enemyY)
+{
+    const int left = enemyX + 2;
+    const int top = enemyY + 2;
+    const int right = left + 15;
+    const int bottom = top + 23;
+    for (int i = 0; i < obstacleCount; ++i) {
+        const Obstacle& o = obstacles[i];
+        if (left < o.x + o.w && right > o.x &&
+            top < o.y + o.h && bottom > o.y) return true;
+    }
+    return false;
+}
+
 static void drawObstacle(u16* screen, const Obstacle& o, bool isLog)
 {
     if (isLog) {
@@ -243,7 +246,7 @@ static void drawEnemy(u16* screen, int x, int y, int type, int animFrame = 0, bo
         fillRect(screen, x + 5, y + 3, 8, 8, enraged ? RGB5(31, 15, 4) : head);
         fillRect(screen, x + 6, y + 5, 6, 3, enraged ? RGB5(31, 31, 18) : highlight);
         fillRect(screen, x + (attacking ? -5 : 1), y + 12, attacking ? 9 : 3, 8, enraged ? RGB5(31, 27, 4) : RGB5(31, 18, 4));
-        fillRect(screen, x + (attacking ? 14 : 14), y + 12, attacking ? 9 : 3, 8, enraged ? RGB5(31, 27, 4) : RGB5(31, 18, 4));
+        fillRect(screen, x + 14, y + 12, attacking ? 9 : 3, 8, enraged ? RGB5(31, 27, 4) : RGB5(31, 18, 4));
         fillRect(screen, x + 3, y + 22, 5, 4, RGB5(3, 2, 5));
         fillRect(screen, x + 11, y + 22, 5, 4, RGB5(3, 2, 5));
         return;
@@ -299,7 +302,6 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerM
     fillRect(screen, 0, 116, SCREEN_WIDTH, 44, RGB5(10, 12, 17));
     fillRect(screen, 0, 112, SCREEN_WIDTH, 4, RGB5(18, 17, 14));
 
-    // Health bars: green for Naruto, red for the enemy.
     fillRect(screen, 12, 12, 92, 9, RGB5(2, 3, 4));
     fillRect(screen, 14, 14, 88, 5, RGB5(3, 23, 8));
     if (playerHP > 0)
@@ -310,12 +312,10 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerM
         fillRect(screen, 138, 14, (88 * enemyHP) / enemyMaxHP, 5, enemyType == 0 ? RGB5(31, 7, 5) : (enemyType == 1 ? RGB5(12, 29, 9) : RGB5(31, 20, 4)));
     drawEnemyHPLabel(screen, enemyHP, enemyMaxHP);
 
-    // Blue chakra meter beneath Naruto's health bar.
     fillRect(screen, 12, 24, 92, 7, RGB5(2, 3, 4));
     if (chakra > 0)
         fillRect(screen, 14, 26, (88 * chakra) / 100, 3, RGB5(7, 17, 31));
 
-    // Gold experience meter and visible numeric level.
     fillRect(screen, 12, 34, 92, 5, RGB5(2, 3, 4));
     if (xp > 0)
         fillRect(screen, 14, 35, (88 * xp) / 100, 3, RGB5(31, 22, 4));
@@ -343,7 +343,6 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerM
     }
     drawEnemy(screen, 178, 78, enemyType == 2 && bossPhase ? 3 : enemyType, 0, enemyAttackWindupTimer > 0);
     if (enemyAttackWindupTimer > 0) {
-        // Bright warning pulse and forward strike streak make the attack readable.
         const bool pulse = (enemyAttackWindupTimer / 3) & 1;
         fillRect(screen, 180, 68, 13, 3, pulse ? RGB5(31, 5, 3) : RGB5(31, 22, 4));
         fillRect(screen, 171, 86, 7, 3, RGB5(31, 10, 3));
@@ -390,7 +389,6 @@ static void drawVictoryRewardScreen(u16* screen, int level, int xp,
     const u16 gold = RGB5(31, 25, 8);
     const u16 white = RGB5(27, 29, 25);
     const u16 green = RGB5(12, 31, 16);
-    // Victory banner and reward details use the same compact pixel font as the HUD.
     fillRect(screen, 86, 34, 68, 4, gold);
 
     drawLevelChar(screen, 58, 62, 'X', white);
@@ -528,8 +526,6 @@ int main()
                     attackCooldown = 14;
                     attackFlashTimer = 6;
                 }
-
-                // L launches a ranged Rasengan, consuming 35 chakra.
                 if ((pressed & KEY_L) && chakra >= 35 && rasenganTimer == 0) {
                     chakra -= 35;
                     rasenganTimer = 10;
@@ -537,8 +533,6 @@ int main()
                     if (enemyHP < 0) enemyHP = 0;
                 }
 
-                // Enemies telegraph each regular strike before the hit lands.
-                // B dodges backward and Up jumps during this visible wind-up.
                 if (enemyAttackWindupTimer > 0) {
                     --enemyAttackWindupTimer;
                     if (enemyAttackWindupTimer == 0) {
@@ -554,7 +548,6 @@ int main()
                     if (enemyAttackTimer == 0) enemyAttackWindupTimer = 18;
                 }
 
-                // The boss telegraphs a heavy strike before dealing 30 damage.
                 if (enemyType == 2) {
                     const bool bossPhase = enemyHP * 2 <= enemyMaxHP;
                     const bool bossFinisher = enemyHP * 5 <= enemyMaxHP;
@@ -576,7 +569,6 @@ int main()
                 }
             }
 
-            // Award victory XP once, then level up every 100 XP.
             if (enemyHP <= 0 && !battleRewarded) {
                 battleRewarded = true;
                 if (!kuramaUnlocked) kuramaUnlocked = true;
@@ -593,9 +585,8 @@ int main()
                 saveProgress(level, xp, playerMaxHP, kuramaUnlocked);
             }
 
-            if ((enemyHP <= 0 || playerHP <= 0) && (pressed & KEY_B)) {
+            if ((enemyHP <= 0 || playerHP <= 0) && (pressed & KEY_B))
                 inBattle = false;
-            }
 
             VBlankIntrWait();
             if (enemyHP <= 0) {
@@ -642,26 +633,37 @@ int main()
         if ((pressed & KEY_B) && explorationJumpTimer == 0)
             explorationJumpTimer = 12;
 
-        // The enemy patrols until Naruto gets close, then pursues him.
+        // Enemy patrol/chase movement now checks collision on each axis.
+        // It cannot pass through Naruto or the battlefield obstacles.
         if (++enemyMoveTimer >= 3) {
             enemyMoveTimer = 0;
             ++enemyAnimFrame;
             const int dx = playerX - enemyX;
             const int dy = playerY - enemyY;
+            int moveX = 0;
+            int moveY = 0;
             if (dx * dx + dy * dy < 80 * 80) {
-                if (dx > 3) enemyX += 5;
-                else if (dx < -3) enemyX -= 5;
-                if (dy > 3) enemyY += 5;
-                else if (dy < -3) enemyY -= 5;
+                if (dx > 3) moveX = 5;
+                else if (dx < -3) moveX = -5;
+                if (dy > 3) moveY = 5;
+                else if (dy < -3) moveY = -5;
             } else {
-                enemyX += enemyPatrolDirection * 3;
-                if (enemyX >= 208) enemyPatrolDirection = -1;
-                if (enemyX <= 166) enemyPatrolDirection = 1;
+                moveX = enemyPatrolDirection * 3;
             }
-            if (enemyX < 150) enemyX = 150;
-            if (enemyX > 214) enemyX = 214;
-            if (enemyY < 8) enemyY = 8;
-            if (enemyY > 126) enemyY = 126;
+
+            const int candidateX = enemyX + moveX;
+            if (candidateX >= 150 && candidateX <= 214 &&
+                !enemyOverlapsObstacle(candidateX, enemyY) &&
+                !overlapsEnemy(playerX, playerY, candidateX, enemyY))
+                enemyX = candidateX;
+            else if (moveX != 0 && dx * dx + dy * dy >= 80 * 80)
+                enemyPatrolDirection = -enemyPatrolDirection;
+
+            const int candidateY = enemyY + moveY;
+            if (candidateY >= 8 && candidateY <= 126 &&
+                !enemyOverlapsObstacle(enemyX, candidateY) &&
+                !overlapsEnemy(playerX, playerY, enemyX, candidateY))
+                enemyY = candidateY;
         }
 
         int nextX = playerX;
