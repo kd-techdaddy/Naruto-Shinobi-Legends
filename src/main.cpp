@@ -599,7 +599,7 @@ int main()
             continue;
         }
 
-        if (enemyNearby(playerX, playerY, enemyX, enemyY) && (pressed & KEY_A)) {
+        if (enemyNearby(playerX, playerY, enemyX, enemyY)) {
             inBattle = true;
             battleNarutoX = 28;
             battleJumpTimer = 0;
