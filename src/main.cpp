@@ -449,7 +449,7 @@ int main()
     int enemyAttackFlashTimer = 0;
     int attackFlashTimer = 0;
     int dodgeFlashTimer = 0;
-    int bossSpecialTimer = bossFinisher ? 100 : (bossPhase ? 120 : 180);
+    int bossSpecialTimer = 180;
     int bossWarningTimer = 0;
 
     while (true) {
