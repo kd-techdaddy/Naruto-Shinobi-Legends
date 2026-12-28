@@ -277,11 +277,18 @@ static bool enemyNearby(int px, int py, int ex, int ey)
     return dx > -22 && dx < 22 && dy > -22 && dy < 22;
 }
 
+static bool enemyContactNearby(int px, int py, int ex, int ey)
+{
+    const int dx = (px + 16) - (ex + 9);
+    const int dy = (py + 16) - (ey + 12);
+    return dx > -30 && dx < 30 && dy > -30 && dy < 30;
+}
+
 static bool enemyEngageNearby(int px, int py, int ex, int ey)
 {
     const int dx = (px + 16) - (ex + 9);
     const int dy = (py + 16) - (ey + 12);
-    return dx > -13 && dx < 13 && dy > -13 && dy < 13;
+    return dx > -22 && dx < 22 && dy > -22 && dy < 22;
 }
 
 static void drawNaruto(u16* screen, int x, int y, int frame)
@@ -612,7 +619,7 @@ int main()
             continue;
         }
 
-        if (enemyNearby(playerX, playerY, enemyX, enemyY) &&
+        if (enemyContactNearby(playerX, playerY, enemyX, enemyY) &&
             !enemyEngageNearby(playerX, playerY, enemyX, enemyY)) {
             if (contactDamageTimer > 0) --contactDamageTimer;
             if (contactDamageTimer == 0) {
