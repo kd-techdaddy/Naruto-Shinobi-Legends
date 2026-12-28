@@ -14,6 +14,7 @@ static const int obstacleCount = sizeof(obstacles) / sizeof(obstacles[0]);
 
 // The wooden log barrier can be broken with three exploration attacks.
 static bool woodenBarrierDestroyed = false;
+static int woodBreakTimer = 0;
 
 struct SaveData {
     u8 magic[4];
@@ -220,7 +221,7 @@ static void drawObstacle(u16* screen, const Obstacle& o, bool isLog)
     }
 }
 
-static void drawBattlefield(u16* screen, int woodHits, int woodHitFlash)
+static void drawBattlefield(u16* screen, int woodHits, int woodHitFlash, int breakTimer)
 {
     fillRect(screen, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, RGB5(5, 12, 6));
     fillRect(screen, 18, 22, 52, 28, RGB5(7, 15, 8));
@@ -230,6 +231,18 @@ static void drawBattlefield(u16* screen, int woodHits, int woodHitFlash)
     for (int i = 0; i < obstacleCount; ++i) {
         if (i == 1 && woodenBarrierDestroyed) continue;
         drawObstacle(screen, obstacles[i], i == 1);
+    }
+    if (woodenBarrierDestroyed && breakTimer > 0) {
+        // Short-lived wooden splinters burst outward, then fall and fade.
+        const int age = 24 - breakTimer;
+        const int spread = age / 2;
+        const u16 splinter = RGB5(25, 15, 6);
+        fillRect(screen, 151 - spread, 91 + age, 5, 2, splinter);
+        fillRect(screen, 163 - spread / 2, 88 + age / 2, 6, 2, RGB5(31, 21, 9));
+        fillRect(screen, 177 + spread, 92 + age, 5, 2, splinter);
+        fillRect(screen, 168 + spread / 2, 84 + age, 3, 3, RGB5(18, 10, 4));
+        if (breakTimer > 16)
+            fillRect(screen, 148, 90, 42, 2, RGB5(31, 25, 13));
     }
     if (!woodenBarrierDestroyed) {
         // Three small durability pips above the wooden barrier.
@@ -686,6 +699,7 @@ int main()
         if (enemyReengageCooldown > 0) --enemyReengageCooldown;
         if (woodAttackCooldown > 0) --woodAttackCooldown;
         if (woodHitFlash > 0) --woodHitFlash;
+        if (woodBreakTimer > 0) --woodBreakTimer;
 
         if (enemyReengageCooldown == 0 && enemyContactNearby(playerX, playerY, enemyX, enemyY) &&
             !enemyEngageNearby(playerX, playerY, enemyX, enemyY)) {
@@ -735,7 +749,10 @@ int main()
             ++woodenBarrierHits;
             woodAttackCooldown = 12;
             woodHitFlash = 5;
-            if (woodenBarrierHits >= 3) woodenBarrierDestroyed = true;
+            if (woodenBarrierHits >= 3) {
+                woodenBarrierDestroyed = true;
+                woodBreakTimer = 24;
+            }
         }
 
         if (explorationJumpTimer > 0) --explorationJumpTimer;
@@ -804,7 +821,7 @@ int main()
 
         const int frame = facing * 3 + walkFrame;
         VBlankIntrWait();
-        drawBattlefield(screen, woodenBarrierHits, woodHitFlash);
+        drawBattlefield(screen, woodenBarrierHits, woodHitFlash, woodBreakTimer);
         fillRect(screen, 8, 8, 66, 7, RGB5(1, 2, 2));
         fillRect(screen, 10, 10, 62, 3, RGB5(24, 3, 3));
         fillRect(screen, 10, 10, (62 * explorationHP) / playerMaxHP, 3, RGB5(8, 29, 12));
