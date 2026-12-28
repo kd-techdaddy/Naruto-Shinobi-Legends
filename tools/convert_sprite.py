@@ -50,6 +50,40 @@ for row in range(4):
         for i in range(0, 1024, 32):
             lines.append("        " + ", ".join(str(v) for v in frame[i:i+32]) + ",")
         lines.append("    },")
+# Build two extra right-facing full-body action poses from the existing
+# pixel-art frame. Nearest-neighbor affine shears keep every pixel crisp:
+# the punch leans the shoulders forward; the Rasengan pose commits to a deeper lunge.
+base = im.crop((32, 64, 64, 96)).transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+punch = base.transform(
+    (32, 32), Image.Transform.AFFINE,
+    (1, 0.16, -4.5, 0, 1, 0),
+    resample=Image.Resampling.NEAREST
+)
+rasengan = base.transform(
+    (32, 32), Image.Transform.AFFINE,
+    (1, 0.28, -7.5, 0, 1, 0),
+    resample=Image.Resampling.NEAREST
+)
+
+lines += ["};", "", "static const u8 narutoAttackFrames[2][32 * 32] = {"]
+for pose in (punch, rasengan):
+    pose_pixels = []
+    for y in range(32):
+        for x in range(32):
+            r, g, b, a = pose.getpixel((x, y))
+            if a < 128:
+                pose_pixels.append(0)
+            else:
+                best, best_distance = 0, None
+                for i, (pr, pg, pb) in enumerate(colors):
+                    distance = (r-pr)**2 + (g-pg)**2 + (b-pb)**2
+                    if best_distance is None or distance < best_distance:
+                        best, best_distance = i, distance
+                pose_pixels.append(best + 1)
+    lines.append("    {")
+    for i in range(0, 1024, 32):
+        lines.append("        " + ", ".join(str(v) for v in pose_pixels[i:i+32]) + ",")
+    lines.append("    },")
 lines += ["};", "", "#endif"]
 out.parent.mkdir(parents=True, exist_ok=True)
 out.write_text("\n".join(lines) + "\n")
