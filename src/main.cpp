@@ -458,6 +458,7 @@ int main()
     int enemyPatrolDirection = 1;
     int enemyMoveTimer = 0;
     int enemyAnimFrame = 0;
+    int enemyReengageCooldown = 0;
     int explorationJumpTimer = 0;
     int battleJumpTimer = 0;
     bool inBattle = false;
@@ -606,6 +607,12 @@ int main()
                 inBattle = false;
                 explorationHP = playerHP > 0 ? playerHP : playerMaxHP / 2;
                 if (explorationHP < 1) explorationHP = 1;
+                // Give the player room to resume exploration instead of instantly
+                // triggering the next encounter while the defeated enemy is nearby.
+                enemyX = playerX < 120 ? 208 : 150;
+                enemyY = playerY < 64 ? 126 : 8;
+                enemyMoveTimer = 0;
+                enemyReengageCooldown = 90;
             }
 
             VBlankIntrWait();
@@ -619,7 +626,9 @@ int main()
             continue;
         }
 
-        if (enemyContactNearby(playerX, playerY, enemyX, enemyY) &&
+        if (enemyReengageCooldown > 0) --enemyReengageCooldown;
+
+        if (enemyReengageCooldown == 0 && enemyContactNearby(playerX, playerY, enemyX, enemyY) &&
             !enemyEngageNearby(playerX, playerY, enemyX, enemyY)) {
             if (contactDamageTimer > 0) --contactDamageTimer;
             if (contactDamageTimer == 0) {
@@ -631,7 +640,7 @@ int main()
             contactDamageTimer = 0;
         }
 
-        if (enemyEngageNearby(playerX, playerY, enemyX, enemyY)) {
+        if (enemyReengageCooldown == 0 && enemyEngageNearby(playerX, playerY, enemyX, enemyY)) {
             inBattle = true;
             battleNarutoX = 28;
             battleJumpTimer = 0;
