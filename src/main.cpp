@@ -309,7 +309,7 @@ static void drawNaruto(u16* screen, int x, int y, int frame)
 
 static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerMaxHP,
                              int chakra, int xp, int level, int enemyHP, int enemyMaxHP,
-                             int enemyType, bool attackFlash, bool dodging, bool enemyFlash,
+                             int enemyType, int attackAnimTimer, bool dodging, bool enemyFlash,
                              int rasenganTimer, int battleJumpTimer, int enemyAttackWindupTimer, bool kuramaMode, bool bossWarning, bool bossPhase, bool bossFinisher)
 {
     fillRect(screen, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, RGB5(5, 7, 13));
@@ -349,17 +349,20 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerM
     drawNaruto(screen, narutoX, 78 - jumpHeight, 2 * 3 + 1);
     // Attack pose overlays animate Naruto's forward arm without changing the
     // existing walk sprites or their directional atlas.
-    if (attackFlash) {
-        const int punchPhase = attackFlash ? 1 : 0;
+    if (attackAnimTimer > 0) {
+        // Three compact poses: pull back, extend, then recover.
         const u16 sleeve = kuramaMode ? RGB5(31, 18, 3) : RGB5(15, 10, 7);
-        fillRect(screen, narutoX + 22 + punchPhase * 2, 88, 9, 5, sleeve);
-        fillRect(screen, narutoX + 30 + punchPhase * 2, 87, 7, 6, RGB5(25, 20, 15));
-        if (kuramaMode) {
-            fillRect(screen, narutoX + 27, 82, 13, 2, RGB5(31, 25, 5));
-            fillRect(screen, narutoX + 34, 94, 10, 2, RGB5(31, 12, 2));
-        } else {
-            fillRect(screen, narutoX + 35, 84, 10, 2, RGB5(31, 25, 12));
-            fillRect(screen, narutoX + 39, 91, 8, 2, RGB5(31, 18, 8));
+        const int reach = attackAnimTimer > 7 ? 0 : (attackAnimTimer > 3 ? 5 : 2);
+        const int armY = attackAnimTimer > 7 ? 1 : (attackAnimTimer > 3 ? -1 : 1);
+        fillRect(screen, narutoX + 21 + reach, 89 + armY, 8, 4, sleeve);
+        fillRect(screen, narutoX + 28 + reach, 88 + armY, 6, 5, RGB5(25, 20, 15));
+        if (attackAnimTimer > 3) {
+            fillRect(screen, narutoX + 34 + reach, 89 + armY, 3, 3,
+                     kuramaMode ? RGB5(31, 24, 5) : RGB5(24, 19, 14));
+        }
+        if (kuramaMode && attackAnimTimer > 3) {
+            fillRect(screen, narutoX + 31, 82, 8, 1, RGB5(31, 23, 4));
+            fillRect(screen, narutoX + 36, 96, 6, 1, RGB5(31, 13, 2));
         }
     }
     if (battleJumpTimer > 0)
@@ -369,14 +372,23 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerM
         // spinning chakra sphere travels across the arena.
         fillRect(screen, narutoX + 22, 88, 12, 5, kuramaMode ? RGB5(31, 18, 3) : RGB5(15, 10, 7));
         fillRect(screen, narutoX + 31, 86, 7, 7, RGB5(25, 20, 15));
-        const int orbX = narutoX + 31 + (10 - rasenganTimer) * 7;
-        const int pulse = (rasenganTimer & 1) ? 2 : 0;
-        fillRect(screen, orbX - 2, 88 + pulse, 4, 8 - pulse, RGB5(5, 14, 28));
-        fillRect(screen, orbX, 86, 13, 13, RGB5(8, 20, 31));
-        fillRect(screen, orbX + 3, 83, 7, 19, RGB5(17, 27, 31));
-        fillRect(screen, orbX + 4, 88, 5, 5, RGB5(31, 31, 31));
-        fillRect(screen, orbX + 2, 82, 3, 3, RGB5(21, 29, 31));
-        fillRect(screen, orbX + 9, 98, 3, 3, RGB5(21, 29, 31));
+        const int orbX = narutoX + 29 + (10 - rasenganTimer) * 4;
+        const int orbY = 91;
+        const u16 deepBlue = RGB5(4, 12, 25);
+        const u16 midBlue = RGB5(8, 20, 31);
+        const u16 brightBlue = RGB5(18, 28, 31);
+        // Stepped circular silhouette with a small white core.
+        fillRect(screen, orbX + 4, orbY - 8, 7, 2, deepBlue);
+        fillRect(screen, orbX + 1, orbY - 6, 13, 3, midBlue);
+        fillRect(screen, orbX - 1, orbY - 3, 17, 8, midBlue);
+        fillRect(screen, orbX + 1, orbY + 5, 13, 3, midBlue);
+        fillRect(screen, orbX + 4, orbY + 8, 7, 2, deepBlue);
+        fillRect(screen, orbX + 3, orbY - 3, 9, 8, brightBlue);
+        fillRect(screen, orbX + 5, orbY - 1, 5, 4, RGB5(31, 31, 31));
+        // Short trailing streaks give the sphere motion without a large flash.
+        fillRect(screen, orbX - 7, orbY - 3, 5, 1, brightBlue);
+        fillRect(screen, orbX - 9, orbY + 1, 6, 1, midBlue);
+        fillRect(screen, orbX - 6, orbY + 5, 4, 1, brightBlue);
     }
     drawEnemy(screen, 178, 78, enemyType == 2 && bossPhase ? 3 : enemyType, 0, enemyAttackWindupTimer > 0);
     if (enemyAttackWindupTimer > 0) {
@@ -393,8 +405,8 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerM
         fillRect(screen, 163, 60, 30, 3, RGB5(31, 3, 2));
         fillRect(screen, 168, 56, 20, 3, RGB5(31, 24, 3));
     }
-    if (attackFlash)
-        fillRect(screen, narutoX + 39, 91, 10, 7, kuramaMode ? RGB5(31, 22, 4) : RGB5(31, 25, 8));
+    if (attackAnimTimer > 0 && attackAnimTimer <= 3)
+        fillRect(screen, narutoX + 38, 92, 4, 2, kuramaMode ? RGB5(31, 22, 4) : RGB5(26, 24, 15));
     if (dodging)
         fillRect(screen, narutoX + 3, 108, 24, 2, RGB5(10, 18, 31));
     if (enemyFlash)
@@ -565,7 +577,7 @@ int main()
                     enemyHP -= kuramaMode ? 20 : 15;
                     if (enemyHP < 0) enemyHP = 0;
                     attackCooldown = 14;
-                    attackFlashTimer = 6;
+                    attackFlashTimer = 10;
                 }
                 if ((pressed & KEY_L) && chakra >= 35 && rasenganTimer == 0) {
                     chakra -= 35;
@@ -643,7 +655,7 @@ int main()
                 drawVictoryRewardScreen(screen, level, xp, playerMaxHP, leveledUpThisBattle, currentXPReward);
             } else {
                 drawBattleScreen(screen, battleNarutoX, playerHP, playerMaxHP, chakra, xp, level,
-                                 enemyHP, enemyMaxHP, enemyType, attackFlashTimer > 0, dodgeFlashTimer > 0,
+                                 enemyHP, enemyMaxHP, enemyType, attackFlashTimer, dodgeFlashTimer > 0,
                                  enemyAttackFlashTimer > 0, rasenganTimer, battleJumpTimer, enemyAttackWindupTimer, kuramaMode, bossWarningTimer > 0, enemyType == 2 && enemyHP * 2 <= enemyMaxHP, enemyType == 2 && enemyHP * 5 <= enemyMaxHP);
             }
             continue;
