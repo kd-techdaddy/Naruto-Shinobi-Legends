@@ -347,22 +347,29 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerM
     }
     const int jumpHeight = battleJumpTimer > 0 ? ((battleJumpTimer * (12 - battleJumpTimer) * 2) / 9) : 0;
     drawNaruto(screen, narutoX, 78 - jumpHeight, 2 * 3 + 1);
-    // Attack pose overlays animate Naruto's forward arm without changing the
-    // existing walk sprites or their directional atlas.
+    // A tapered, stepped arm silhouette reads as pixel art instead of a
+    // stack of large rectangles. The arm pulls back, snaps forward, then settles.
     if (attackAnimTimer > 0) {
-        // Three compact poses: pull back, extend, then recover.
         const u16 sleeve = kuramaMode ? RGB5(31, 18, 3) : RGB5(15, 10, 7);
-        const int reach = attackAnimTimer > 7 ? 0 : (attackAnimTimer > 3 ? 5 : 2);
-        const int armY = attackAnimTimer > 7 ? 1 : (attackAnimTimer > 3 ? -1 : 1);
-        fillRect(screen, narutoX + 21 + reach, 89 + armY, 8, 4, sleeve);
-        fillRect(screen, narutoX + 28 + reach, 88 + armY, 6, 5, RGB5(25, 20, 15));
-        if (attackAnimTimer > 3) {
-            fillRect(screen, narutoX + 34 + reach, 89 + armY, 3, 3,
-                     kuramaMode ? RGB5(31, 24, 5) : RGB5(24, 19, 14));
+        const u16 skin = RGB5(25, 20, 15);
+        const bool windup = attackAnimTimer > 7;
+        const bool thrust = attackAnimTimer > 3 && !windup;
+        const int reach = windup ? -3 : (thrust ? 7 : 2);
+        const int lift = windup ? 2 : (thrust ? -2 : 1);
+        fillRect(screen, narutoX + 20, 90 + lift, 4, 3, sleeve);
+        fillRect(screen, narutoX + 23 + reach / 2, 89 + lift, 4, 3, sleeve);
+        fillRect(screen, narutoX + 26 + reach, 88 + lift, 4, 2, sleeve);
+        fillRect(screen, narutoX + 29 + reach, 87 + lift, 3, 3, skin);
+        fillRect(screen, narutoX + 32 + reach, 88 + lift, 3, 3, skin);
+        if (thrust) {
+            fillRect(screen, narutoX + 36 + reach, 87 + lift, 3, 1,
+                     kuramaMode ? RGB5(31, 25, 7) : RGB5(24, 19, 14));
+            fillRect(screen, narutoX + 38 + reach, 90 + lift, 2, 1,
+                     kuramaMode ? RGB5(31, 17, 3) : RGB5(18, 14, 11));
         }
-        if (kuramaMode && attackAnimTimer > 3) {
-            fillRect(screen, narutoX + 31, 82, 8, 1, RGB5(31, 23, 4));
-            fillRect(screen, narutoX + 36, 96, 6, 1, RGB5(31, 13, 2));
+        if (kuramaMode && thrust) {
+            fillRect(screen, narutoX + 31, 82, 5, 1, RGB5(31, 23, 4));
+            fillRect(screen, narutoX + 37, 96, 4, 1, RGB5(31, 13, 2));
         }
     }
     if (battleJumpTimer > 0)
@@ -377,18 +384,23 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerM
         const u16 deepBlue = RGB5(4, 12, 25);
         const u16 midBlue = RGB5(8, 20, 31);
         const u16 brightBlue = RGB5(18, 28, 31);
-        // Stepped circular silhouette with a small white core.
-        fillRect(screen, orbX + 4, orbY - 8, 7, 2, deepBlue);
-        fillRect(screen, orbX + 1, orbY - 6, 13, 3, midBlue);
-        fillRect(screen, orbX - 1, orbY - 3, 17, 8, midBlue);
-        fillRect(screen, orbX + 1, orbY + 5, 13, 3, midBlue);
-        fillRect(screen, orbX + 4, orbY + 8, 7, 2, deepBlue);
-        fillRect(screen, orbX + 3, orbY - 3, 9, 8, brightBlue);
-        fillRect(screen, orbX + 5, orbY - 1, 5, 4, RGB5(31, 31, 31));
-        // Short trailing streaks give the sphere motion without a large flash.
-        fillRect(screen, orbX - 7, orbY - 3, 5, 1, brightBlue);
-        fillRect(screen, orbX - 9, orbY + 1, 6, 1, midBlue);
-        fillRect(screen, orbX - 6, orbY + 5, 4, 1, brightBlue);
+        // Draw a round, stepped chakra sphere one scanline at a time.
+        // Varying row widths avoid the old square-edged orb silhouette.
+        for (int row = -8; row <= 8; ++row) {
+            const int width = (row == -8 || row == 8) ? 5 :
+                              (row == -7 || row == 7) ? 9 :
+                              (row == -6 || row == 6) ? 13 :
+                              (row == -5 || row == 5) ? 15 : 17;
+            const u16 edge = (row <= -6 || row >= 6) ? deepBlue : midBlue;
+            fillRect(screen, orbX + (17 - width) / 2, orbY + row, width, 1, edge);
+        }
+        fillRect(screen, orbX + 4, orbY - 4, 9, 9, brightBlue);
+        fillRect(screen, orbX + 6, orbY - 2, 5, 5, RGB5(31, 31, 31));
+        fillRect(screen, orbX + 3, orbY - 5, 3, 2, RGB5(18, 28, 31));
+        // Fine chakra wisps trail the orb instead of chunky speed bars.
+        fillRect(screen, orbX - 5, orbY - 4, 3, 1, brightBlue);
+        fillRect(screen, orbX - 8, orbY, 4, 1, midBlue);
+        fillRect(screen, orbX - 5, orbY + 4, 3, 1, brightBlue);
     }
     drawEnemy(screen, 178, 78, enemyType == 2 && bossPhase ? 3 : enemyType, 0, enemyAttackWindupTimer > 0);
     if (enemyAttackWindupTimer > 0) {
