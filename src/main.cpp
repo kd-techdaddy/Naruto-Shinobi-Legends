@@ -293,7 +293,7 @@ static bool enemyEngageNearby(int px, int py, int ex, int ey)
 
 static void drawNaruto(u16* screen, int x, int y, int frame)
 {
-    const u8* pixels = narutoFrames[frame];
+    const u8* pixels = frame < 12 ? narutoFrames[frame] : narutoAttackFrames[frame - 12];
     for (int py = 0; py < 32; ++py) {
         for (int px = 0; px < 32; ++px) {
             const u8 colorIndex = pixels[py * 32 + px];
@@ -346,39 +346,20 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerM
         fillRect(screen, narutoX + 5, 109, 22, 3, RGB5(31, 18, 2));
     }
     const int jumpHeight = battleJumpTimer > 0 ? ((battleJumpTimer * (12 - battleJumpTimer) * 2) / 9) : 0;
-    drawNaruto(screen, narutoX, 78 - jumpHeight, 2 * 3 + 1);
-    // A tapered, stepped arm silhouette reads as pixel art instead of a
-    // stack of large rectangles. The arm pulls back, snaps forward, then settles.
-    if (attackAnimTimer > 0) {
-        const u16 sleeve = kuramaMode ? RGB5(31, 18, 3) : RGB5(15, 10, 7);
-        const u16 skin = RGB5(25, 20, 15);
-        const bool windup = attackAnimTimer > 7;
-        const bool thrust = attackAnimTimer > 3 && !windup;
-        const int reach = windup ? -3 : (thrust ? 7 : 2);
-        const int lift = windup ? 2 : (thrust ? -2 : 1);
-        fillRect(screen, narutoX + 20, 90 + lift, 4, 3, sleeve);
-        fillRect(screen, narutoX + 23 + reach / 2, 89 + lift, 4, 3, sleeve);
-        fillRect(screen, narutoX + 26 + reach, 88 + lift, 4, 2, sleeve);
-        fillRect(screen, narutoX + 29 + reach, 87 + lift, 3, 3, skin);
-        fillRect(screen, narutoX + 32 + reach, 88 + lift, 3, 3, skin);
-        if (thrust) {
-            fillRect(screen, narutoX + 36 + reach, 87 + lift, 3, 1,
-                     kuramaMode ? RGB5(31, 25, 7) : RGB5(24, 19, 14));
-            fillRect(screen, narutoX + 38 + reach, 90 + lift, 2, 1,
-                     kuramaMode ? RGB5(31, 17, 3) : RGB5(18, 14, 11));
-        }
-        if (kuramaMode && thrust) {
-            fillRect(screen, narutoX + 31, 82, 5, 1, RGB5(31, 23, 4));
-            fillRect(screen, narutoX + 37, 96, 4, 1, RGB5(31, 13, 2));
-        }
+    // Use distinct full-body poses: a forward-driving punch and a low,
+    // aggressive Rasengan lunge. The normal right-facing frame is the recovery.
+    const int battlePose = rasenganTimer > 0 ? 13 :
+                           (attackAnimTimer > 3 && attackAnimTimer <= 7 ? 12 : 7);
+    drawNaruto(screen, narutoX, 78 - jumpHeight, battlePose);
+    if (kuramaMode && attackAnimTimer > 3) {
+        fillRect(screen, narutoX + 31, 82, 5, 1, RGB5(31, 23, 4));
+        fillRect(screen, narutoX + 37, 96, 4, 1, RGB5(31, 13, 2));
     }
     if (battleJumpTimer > 0)
         fillRect(screen, narutoX + 5, 111, 22, 2, RGB5(5, 7, 10));
     if (rasenganTimer > 0) {
         // Naruto draws the Rasengan back, then thrusts it forward as the
         // spinning chakra sphere travels across the arena.
-        fillRect(screen, narutoX + 22, 88, 12, 5, kuramaMode ? RGB5(31, 18, 3) : RGB5(15, 10, 7));
-        fillRect(screen, narutoX + 31, 86, 7, 7, RGB5(25, 20, 15));
         const int orbX = narutoX + 29 + (10 - rasenganTimer) * 4;
         const int orbY = 91;
         const u16 deepBlue = RGB5(4, 12, 25);
