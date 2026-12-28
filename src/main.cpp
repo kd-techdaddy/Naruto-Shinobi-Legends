@@ -12,6 +12,9 @@ static const Obstacle obstacles[] = {
 };
 static const int obstacleCount = sizeof(obstacles) / sizeof(obstacles[0]);
 
+// The wooden log barrier can be broken with three exploration attacks.
+static bool woodenBarrierDestroyed = false;
+
 struct SaveData {
     u8 magic[4];
     u8 level;
@@ -166,6 +169,7 @@ static bool overlapsObstacle(int spriteX, int spriteY)
     const int x = spriteX + 9;
     const int y = spriteY + 12;
     for (int i = 0; i < obstacleCount; ++i) {
+        if (i == 1 && woodenBarrierDestroyed) continue;
         const Obstacle& o = obstacles[i];
         if (x < o.x + o.w && x + 14 > o.x &&
             y < o.y + o.h && y + 16 > o.y) return true;
@@ -195,6 +199,7 @@ static bool enemyOverlapsObstacle(int enemyX, int enemyY)
     const int right = left + 15;
     const int bottom = top + 23;
     for (int i = 0; i < obstacleCount; ++i) {
+        if (i == 1 && woodenBarrierDestroyed) continue;
         const Obstacle& o = obstacles[i];
         if (left < o.x + o.w && right > o.x &&
             top < o.y + o.h && bottom > o.y) return true;
@@ -215,15 +220,29 @@ static void drawObstacle(u16* screen, const Obstacle& o, bool isLog)
     }
 }
 
-static void drawBattlefield(u16* screen)
+static void drawBattlefield(u16* screen, int woodHits, int woodHitFlash)
 {
     fillRect(screen, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, RGB5(5, 12, 6));
     fillRect(screen, 18, 22, 52, 28, RGB5(7, 15, 8));
     fillRect(screen, 166, 34, 54, 36, RGB5(7, 15, 8));
     fillRect(screen, 42, 112, 64, 26, RGB5(7, 15, 8));
     fillRect(screen, 0, 76, SCREEN_WIDTH, 8, RGB5(13, 10, 5));
-    for (int i = 0; i < obstacleCount; ++i)
+    for (int i = 0; i < obstacleCount; ++i) {
+        if (i == 1 && woodenBarrierDestroyed) continue;
         drawObstacle(screen, obstacles[i], i == 1);
+    }
+    if (!woodenBarrierDestroyed) {
+        // Three small durability pips above the wooden barrier.
+        for (int i = 0; i < 3; ++i)
+            fillRect(screen, 155 + i * 7, 88, 4, 3,
+                     i < woodHits ? RGB5(31, 8, 4) : RGB5(23, 18, 8));
+        if (woodHits > 0) {
+            fillRect(screen, 157, 98, 8, 1, RGB5(7, 3, 1));
+            fillRect(screen, 168, 101, 7, 1, RGB5(7, 3, 1));
+        }
+        if (woodHitFlash > 0)
+            fillRect(screen, 148, 92, 43, 2, RGB5(31, 24, 10));
+    }
 }
 
 static void drawEnemy(u16* screen, int x, int y, int type, int animFrame = 0, bool attacking = false)
@@ -268,6 +287,13 @@ static void drawEnemy(u16* screen, int x, int y, int type, int animFrame = 0, bo
         fillRect(screen, x + 5, y + 8, 8, 2, RGB5(21, 29, 12));
         fillRect(screen, x + 8, y + 9, 2, 5, RGB5(24, 31, 13));
     }
+}
+
+static bool nearWoodBarrier(int px, int py)
+{
+    const int dx = (px + 16) - (obstacles[1].x + obstacles[1].w / 2);
+    const int dy = (py + 16) - (obstacles[1].y + obstacles[1].h / 2);
+    return dx > -34 && dx < 34 && dy > -30 && dy < 30;
 }
 
 static bool enemyNearby(int px, int py, int ex, int ey)
@@ -496,6 +522,9 @@ int main()
     int playerMaxHP = 100;
     int explorationHP = 100;
     int contactDamageTimer = 0;
+    int woodenBarrierHits = 0;
+    int woodAttackCooldown = 0;
+    int woodHitFlash = 0;
     int xp = 0;
     int level = 1;
     bool kuramaUnlocked = false;
@@ -655,6 +684,8 @@ int main()
         }
 
         if (enemyReengageCooldown > 0) --enemyReengageCooldown;
+        if (woodAttackCooldown > 0) --woodAttackCooldown;
+        if (woodHitFlash > 0) --woodHitFlash;
 
         if (enemyReengageCooldown == 0 && enemyContactNearby(playerX, playerY, enemyX, enemyY) &&
             !enemyEngageNearby(playerX, playerY, enemyX, enemyY)) {
@@ -696,6 +727,15 @@ int main()
             drawBattleScreen(screen, battleNarutoX, playerHP, playerMaxHP, chakra, xp, level,
                              enemyHP, enemyMaxHP, enemyType, false, false, false, 0, 0, 0, false, false, false, false);
             continue;
+        }
+
+        // Press A near the wooden log three times to break it open.
+        if ((pressed & KEY_A) && woodAttackCooldown == 0 &&
+            !woodenBarrierDestroyed && nearWoodBarrier(playerX, playerY)) {
+            ++woodenBarrierHits;
+            woodAttackCooldown = 12;
+            woodHitFlash = 5;
+            if (woodenBarrierHits >= 3) woodenBarrierDestroyed = true;
         }
 
         if (explorationJumpTimer > 0) --explorationJumpTimer;
@@ -764,7 +804,7 @@ int main()
 
         const int frame = facing * 3 + walkFrame;
         VBlankIntrWait();
-        drawBattlefield(screen);
+        drawBattlefield(screen, woodenBarrierHits, woodHitFlash);
         fillRect(screen, 8, 8, 66, 7, RGB5(1, 2, 2));
         fillRect(screen, 10, 10, 62, 3, RGB5(24, 3, 3));
         fillRect(screen, 10, 10, (62 * explorationHP) / playerMaxHP, 3, RGB5(8, 29, 12));
@@ -773,6 +813,8 @@ int main()
         if (enemyNearby(playerX, playerY, enemyX, enemyY))
             fillRect(screen, enemyX + 7, enemyY - 5, 4, 3, RGB5(31, 25, 3));
         drawNaruto(screen, playerX, playerY - explorationJumpHeight, frame);
+        if (!woodenBarrierDestroyed && nearWoodBarrier(playerX, playerY))
+            fillRect(screen, 155, 84, 25, 2, RGB5(31, 22, 4));
         if (explorationJumpTimer > 0)
             fillRect(screen, playerX + 5, playerY + 29, 22, 2, RGB5(5, 7, 10));
     }
