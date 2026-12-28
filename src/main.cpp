@@ -277,6 +277,13 @@ static bool enemyNearby(int px, int py, int ex, int ey)
     return dx > -22 && dx < 22 && dy > -22 && dy < 22;
 }
 
+static bool enemyEngageNearby(int px, int py, int ex, int ey)
+{
+    const int dx = (px + 16) - (ex + 9);
+    const int dy = (py + 16) - (ey + 12);
+    return dx > -13 && dx < 13 && dy > -13 && dy < 13;
+}
+
 static void drawNaruto(u16* screen, int x, int y, int frame)
 {
     const u8* pixels = narutoFrames[frame];
@@ -451,10 +458,13 @@ int main()
     int battleNarutoX = 28;
     int playerHP = 100;
     int playerMaxHP = 100;
+    int explorationHP = 100;
+    int contactDamageTimer = 0;
     int xp = 0;
     int level = 1;
     bool kuramaUnlocked = false;
     loadProgress(level, xp, playerMaxHP, kuramaUnlocked);
+    explorationHP = playerMaxHP;
     bool battleRewarded = false;
     bool leveledUpThisBattle = false;
     bool kuramaMode = false;
@@ -585,8 +595,11 @@ int main()
                 saveProgress(level, xp, playerMaxHP, kuramaUnlocked);
             }
 
-            if ((enemyHP <= 0 || playerHP <= 0) && (pressed & KEY_B))
+            if ((enemyHP <= 0 || playerHP <= 0) && (pressed & KEY_B)) {
                 inBattle = false;
+                explorationHP = playerHP > 0 ? playerHP : playerMaxHP / 2;
+                if (explorationHP < 1) explorationHP = 1;
+            }
 
             VBlankIntrWait();
             if (enemyHP <= 0) {
@@ -599,11 +612,23 @@ int main()
             continue;
         }
 
-        if (enemyNearby(playerX, playerY, enemyX, enemyY)) {
+        if (enemyNearby(playerX, playerY, enemyX, enemyY) &&
+            !enemyEngageNearby(playerX, playerY, enemyX, enemyY)) {
+            if (contactDamageTimer > 0) --contactDamageTimer;
+            if (contactDamageTimer == 0) {
+                explorationHP -= 10;
+                if (explorationHP < 1) explorationHP = 1;
+                contactDamageTimer = 45;
+            }
+        } else {
+            contactDamageTimer = 0;
+        }
+
+        if (enemyEngageNearby(playerX, playerY, enemyX, enemyY)) {
             inBattle = true;
             battleNarutoX = 28;
             battleJumpTimer = 0;
-            playerHP = playerMaxHP;
+            playerHP = explorationHP;
             battleRewarded = false;
             leveledUpThisBattle = false;
             kuramaMode = false;
@@ -696,6 +721,9 @@ int main()
         const int frame = facing * 3 + walkFrame;
         VBlankIntrWait();
         drawBattlefield(screen);
+        fillRect(screen, 8, 8, 66, 7, RGB5(1, 2, 2));
+        fillRect(screen, 10, 10, 62, 3, RGB5(24, 3, 3));
+        fillRect(screen, 10, 10, (62 * explorationHP) / playerMaxHP, 3, RGB5(8, 29, 12));
         const int explorationJumpHeight = explorationJumpTimer > 0 ? ((explorationJumpTimer * (12 - explorationJumpTimer) * 2) / 9) : 0;
         drawEnemy(screen, enemyX, enemyY, battlesWon % 3, enemyAnimFrame);
         if (enemyNearby(playerX, playerY, enemyX, enemyY))
