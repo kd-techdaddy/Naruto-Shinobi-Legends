@@ -350,8 +350,8 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerM
     // Attack pose overlays animate Naruto's forward arm without changing the
     // existing walk sprites or their directional atlas.
     if (attackFlash) {
-        const punchPhase = attackFlash ? 1 : 0;
-        const sleeve = kuramaMode ? RGB5(31, 18, 3) : RGB5(15, 10, 7);
+        const int punchPhase = attackFlash ? 1 : 0;
+        const u16 sleeve = kuramaMode ? RGB5(31, 18, 3) : RGB5(15, 10, 7);
         fillRect(screen, narutoX + 22 + punchPhase * 2, 88, 9, 5, sleeve);
         fillRect(screen, narutoX + 30 + punchPhase * 2, 87, 7, 6, RGB5(25, 20, 15));
         if (kuramaMode) {
