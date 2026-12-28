@@ -347,13 +347,36 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerM
     }
     const int jumpHeight = battleJumpTimer > 0 ? ((battleJumpTimer * (12 - battleJumpTimer) * 2) / 9) : 0;
     drawNaruto(screen, narutoX, 78 - jumpHeight, 2 * 3 + 1);
+    // Attack pose overlays animate Naruto's forward arm without changing the
+    // existing walk sprites or their directional atlas.
+    if (attackFlash) {
+        const punchPhase = attackFlash ? 1 : 0;
+        const sleeve = kuramaMode ? RGB5(31, 18, 3) : RGB5(15, 10, 7);
+        fillRect(screen, narutoX + 22 + punchPhase * 2, 88, 9, 5, sleeve);
+        fillRect(screen, narutoX + 30 + punchPhase * 2, 87, 7, 6, RGB5(25, 20, 15));
+        if (kuramaMode) {
+            fillRect(screen, narutoX + 27, 82, 13, 2, RGB5(31, 25, 5));
+            fillRect(screen, narutoX + 34, 94, 10, 2, RGB5(31, 12, 2));
+        } else {
+            fillRect(screen, narutoX + 35, 84, 10, 2, RGB5(31, 25, 12));
+            fillRect(screen, narutoX + 39, 91, 8, 2, RGB5(31, 18, 8));
+        }
+    }
     if (battleJumpTimer > 0)
         fillRect(screen, narutoX + 5, 111, 22, 2, RGB5(5, 7, 10));
     if (rasenganTimer > 0) {
+        // Naruto draws the Rasengan back, then thrusts it forward as the
+        // spinning chakra sphere travels across the arena.
+        fillRect(screen, narutoX + 22, 88, 12, 5, kuramaMode ? RGB5(31, 18, 3) : RGB5(15, 10, 7));
+        fillRect(screen, narutoX + 31, 86, 7, 7, RGB5(25, 20, 15));
         const int orbX = narutoX + 31 + (10 - rasenganTimer) * 7;
+        const int pulse = (rasenganTimer & 1) ? 2 : 0;
+        fillRect(screen, orbX - 2, 88 + pulse, 4, 8 - pulse, RGB5(5, 14, 28));
         fillRect(screen, orbX, 86, 13, 13, RGB5(8, 20, 31));
         fillRect(screen, orbX + 3, 83, 7, 19, RGB5(17, 27, 31));
         fillRect(screen, orbX + 4, 88, 5, 5, RGB5(31, 31, 31));
+        fillRect(screen, orbX + 2, 82, 3, 3, RGB5(21, 29, 31));
+        fillRect(screen, orbX + 9, 98, 3, 3, RGB5(21, 29, 31));
     }
     drawEnemy(screen, 178, 78, enemyType == 2 && bossPhase ? 3 : enemyType, 0, enemyAttackWindupTimer > 0);
     if (enemyAttackWindupTimer > 0) {
@@ -371,7 +394,7 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerM
         fillRect(screen, 168, 56, 20, 3, RGB5(31, 24, 3));
     }
     if (attackFlash)
-        fillRect(screen, narutoX + 29, 91, 15, 8, RGB5(31, 25, 8));
+        fillRect(screen, narutoX + 39, 91, 10, 7, kuramaMode ? RGB5(31, 22, 4) : RGB5(31, 25, 8));
     if (dodging)
         fillRect(screen, narutoX + 3, 108, 24, 2, RGB5(10, 18, 31));
     if (enemyFlash)
