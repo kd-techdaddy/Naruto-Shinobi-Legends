@@ -44,8 +44,7 @@ lines = [
     "#ifndef NARUTO_SPRITE_H", "#define NARUTO_SPRITE_H", "#include <gba.h>", "",
     "// 12 32x32 frames. Atlas rows: down, left, right, up.",
     "// Right-facing row is mirrored horizontally to correct its orientation.",
-    f"static const u16 narutoPalette[{len(palette)}] = {
-]
+    f"static const u16 narutoPalette[{len(palette)}] = {{"
 for i in range(0, len(palette), 8):
     lines.append("    " + ", ".join(f"0x{v:04X}" for v in palette[i:i+8]) + ",")
 lines += ["};", "", "static const u8 narutoFrames[12][32 * 32] = {"]
