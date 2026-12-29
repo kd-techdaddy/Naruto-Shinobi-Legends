@@ -15,6 +15,8 @@ static const int obstacleCount = sizeof(obstacles) / sizeof(obstacles[0]);
 // The wooden log barrier can be broken with three exploration attacks.
 static bool woodenBarrierDestroyed = false;
 static int woodBreakTimer = 0;
+static bool firstRockDestroyed = false;
+static int rockBreakTimer = 0;
 
 struct SaveData {
     u8 magic[4];
@@ -170,7 +172,7 @@ static bool overlapsObstacle(int spriteX, int spriteY)
     const int x = spriteX + 9;
     const int y = spriteY + 12;
     for (int i = 0; i < obstacleCount; ++i) {
-        if (i == 1 && woodenBarrierDestroyed) continue;
+        if ((i == 1 && woodenBarrierDestroyed) || (i == 0 && firstRockDestroyed)) continue;
         const Obstacle& o = obstacles[i];
         if (x < o.x + o.w && x + 14 > o.x &&
             y < o.y + o.h && y + 16 > o.y) return true;
@@ -200,7 +202,7 @@ static bool enemyOverlapsObstacle(int enemyX, int enemyY)
     const int right = left + 15;
     const int bottom = top + 23;
     for (int i = 0; i < obstacleCount; ++i) {
-        if (i == 1 && woodenBarrierDestroyed) continue;
+        if ((i == 1 && woodenBarrierDestroyed) || (i == 0 && firstRockDestroyed)) continue;
         const Obstacle& o = obstacles[i];
         if (left < o.x + o.w && right > o.x &&
             top < o.y + o.h && bottom > o.y) return true;
@@ -229,7 +231,7 @@ static void drawBattlefield(u16* screen, int woodHits, int woodHitFlash, int bre
     fillRect(screen, 42, 112, 64, 26, RGB5(7, 15, 8));
     fillRect(screen, 0, 76, SCREEN_WIDTH, 8, RGB5(13, 10, 5));
     for (int i = 0; i < obstacleCount; ++i) {
-        if (i == 1 && woodenBarrierDestroyed) continue;
+        if ((i == 1 && woodenBarrierDestroyed) || (i == 0 && firstRockDestroyed)) continue;
         drawObstacle(screen, obstacles[i], i == 1);
     }
     if (woodenBarrierDestroyed && breakTimer > 0) {
@@ -243,6 +245,16 @@ static void drawBattlefield(u16* screen, int woodHits, int woodHitFlash, int bre
         fillRect(screen, 168 + spread / 2, 84 + age, 3, 3, RGB5(18, 10, 4));
         if (breakTimer > 16)
             fillRect(screen, 148, 90, 42, 2, RGB5(31, 25, 13));
+    }
+    if (firstRockDestroyed && rockBreakTimer > 0) {
+        const int age = 20 - rockBreakTimer;
+        const int spread = age / 2;
+        const u16 dust = RGB5(19, 19, 18);
+        fillRect(screen, 55 - spread, 50 + age / 2, 5, 3, dust);
+        fillRect(screen, 66 + spread, 48 + age / 2, 6, 3, RGB5(24, 23, 21));
+        fillRect(screen, 61 - spread / 2, 55 + age, 4, 2, RGB5(13, 13, 12));
+        fillRect(screen, 70 + spread / 2, 53 + age, 4, 2, RGB5(17, 16, 15));
+        if (rockBreakTimer > 14) fillRect(screen, 53, 48, 27, 2, RGB5(31, 29, 25));
     }
     if (!woodenBarrierDestroyed) {
         // Three small durability pips above the wooden barrier.
@@ -300,6 +312,13 @@ static void drawEnemy(u16* screen, int x, int y, int type, int animFrame = 0, bo
         fillRect(screen, x + 5, y + 8, 8, 2, RGB5(21, 29, 12));
         fillRect(screen, x + 8, y + 9, 2, 5, RGB5(24, 31, 13));
     }
+}
+
+static bool nearRock(int px, int py)
+{
+    const int dx = (px + 16) - (obstacles[0].x + obstacles[0].w / 2);
+    const int dy = (py + 16) - (obstacles[0].y + obstacles[0].h / 2);
+    return dx > -34 && dx < 34 && dy > -30 && dy < 30;
 }
 
 static bool nearWoodBarrier(int px, int py)
@@ -700,6 +719,7 @@ int main()
         if (woodAttackCooldown > 0) --woodAttackCooldown;
         if (woodHitFlash > 0) --woodHitFlash;
         if (woodBreakTimer > 0) --woodBreakTimer;
+        if (rockBreakTimer > 0) --rockBreakTimer;
 
         if (enemyReengageCooldown == 0 && enemyContactNearby(playerX, playerY, enemyX, enemyY) &&
             !enemyEngageNearby(playerX, playerY, enemyX, enemyY)) {
@@ -741,6 +761,19 @@ int main()
             drawBattleScreen(screen, battleNarutoX, playerHP, playerMaxHP, chakra, xp, level,
                              enemyHP, enemyMaxHP, enemyType, false, false, false, 0, 0, 0, false, false, false, false);
             continue;
+        }
+
+        // Press A near a rock three times to break it apart, with a dust burst.
+        if ((pressed & KEY_A) && woodAttackCooldown == 0 &&
+            !firstRockDestroyed && nearRock(playerX, playerY)) {
+            ++woodenBarrierHits;
+            woodAttackCooldown = 12;
+            woodHitFlash = 5;
+            if (woodenBarrierHits >= 3) {
+                firstRockDestroyed = true;
+                rockBreakTimer = 20;
+                woodenBarrierHits = 0;
+            }
         }
 
         // Press A near the wooden log three times to break it open.
@@ -832,6 +865,8 @@ int main()
         drawNaruto(screen, playerX, playerY - explorationJumpHeight, frame);
         if (!woodenBarrierDestroyed && nearWoodBarrier(playerX, playerY))
             fillRect(screen, 155, 84, 25, 2, RGB5(31, 22, 4));
+        if (!firstRockDestroyed && nearRock(playerX, playerY))
+            fillRect(screen, 54, 34, 25, 2, RGB5(31, 22, 4));
         if (explorationJumpTimer > 0)
             fillRect(screen, playerX + 5, playerY + 29, 22, 2, RGB5(5, 7, 10));
     }
