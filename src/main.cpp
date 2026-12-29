@@ -555,6 +555,7 @@ int main()
     int explorationHP = 100;
     int contactDamageTimer = 0;
     int woodenBarrierHits = 0;
+    int rockHits = 0;
     int woodAttackCooldown = 0;
     int woodHitFlash = 0;
     int xp = 0;
@@ -766,13 +767,13 @@ int main()
         // Press A near a rock three times to break it apart, with a dust burst.
         if ((pressed & KEY_A) && woodAttackCooldown == 0 &&
             !firstRockDestroyed && nearRock(playerX, playerY)) {
-            ++woodenBarrierHits;
+            ++rockHits;
             woodAttackCooldown = 12;
             woodHitFlash = 5;
-            if (woodenBarrierHits >= 3) {
+            if (rockHits >= 3) {
                 firstRockDestroyed = true;
                 rockBreakTimer = 20;
-                woodenBarrierHits = 0;
+                rockHits = 0;
             }
         }
 
