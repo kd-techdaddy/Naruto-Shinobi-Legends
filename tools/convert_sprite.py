@@ -14,7 +14,16 @@ sample = Image.new("RGB", (len(opaque), 1))
 sample.putdata(opaque)
 quantized = sample.quantize(colors=15, method=Image.Quantize.MEDIANCUT)
 raw = quantized.getpalette()[:45]
-colors = [tuple(raw[i:i+3]) for i in range(0, 45, 3)]
+walk_colors = [tuple(raw[i:i+3]) for i in range(0, 45, 3)]
+# Reserve five extra hardware palette entries for the blue/cyan Rasengan.
+chakra_colors = [
+    (18, 52, 145),   # deep blue shadow
+    (20, 91, 220),   # saturated blue
+    (38, 145, 255),  # bright blue
+    (92, 205, 255),  # cyan highlight
+    (220, 247, 255), # pale chakra glow
+]
+colors = walk_colors + chakra_colors
 palette = [0]
 for r, g, b in colors:
     palette.append((r >> 3) | ((g >> 3) << 5) | ((b >> 3) << 10))
@@ -25,7 +34,7 @@ for y in range(128):
         r, g, b, a = im.getpixel((x, y))
         if a >= 128:
             best, best_distance = 0, None
-            for i, (pr, pg, pb) in enumerate(colors):
+            for i, (pr, pg, pb) in enumerate(walk_colors):
                 distance = (r-pr)**2 + (g-pg)**2 + (b-pb)**2
                 if best_distance is None or distance < best_distance:
                     best, best_distance = i, distance
@@ -66,12 +75,20 @@ for frame_index in range(8):
             if a < 128:
                 pose_pixels.append(0)
             else:
+                # Keep Naruto's clothing/skin on the exact walk-cycle palette,
+                # but route blue-dominant pixels to dedicated chakra colors.
+                if b > r * 1.12 and b > g * 1.08:
+                    match_colors = chakra_colors
+                    palette_offset = len(walk_colors)
+                else:
+                    match_colors = walk_colors
+                    palette_offset = 0
                 best, best_distance = 0, None
-                for i, (pr, pg, pb) in enumerate(colors):
+                for i, (pr, pg, pb) in enumerate(match_colors):
                     distance = (r-pr)**2 + (g-pg)**2 + (b-pb)**2
                     if best_distance is None or distance < best_distance:
                         best, best_distance = i, distance
-                pose_pixels.append(best + 1)
+                pose_pixels.append(best + palette_offset + 1)
     lines.append("    {")
     for i in range(0, 1024, 32):
         lines.append("        " + ", ".join(str(v) for v in pose_pixels[i:i+32]) + ",")
