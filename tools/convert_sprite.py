@@ -50,23 +50,15 @@ for row in range(4):
         for i in range(0, 1024, 32):
             lines.append("        " + ", ".join(str(v) for v in frame[i:i+32]) + ",")
         lines.append("    },")
-# Build two extra right-facing full-body action poses from the existing
-# pixel-art frame. Nearest-neighbor affine shears keep every pixel crisp:
-# the punch leans the shoulders forward; the Rasengan pose commits to a deeper lunge.
-base = im.crop((32, 64, 64, 96)).transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-punch = base.transform(
-    (32, 32), Image.Transform.AFFINE,
-    (1, 0.16, -4.5, 0, 1, 0),
-    resample=Image.Resampling.NEAREST
-)
-rasengan = base.transform(
-    (32, 32), Image.Transform.AFFINE,
-    (1, 0.28, -7.5, 0, 1, 0),
-    resample=Image.Resampling.NEAREST
-)
+# Read eight dedicated 32x32 action frames: four punch frames, then four Rasengan frames.
+attack_sheet = Image.open(Path("assets/naruto_attack_sprites_32x32.png")).convert("RGBA")
+if attack_sheet.size != (128, 64):
+    raise SystemExit(f"Expected 128x64 attack sprite sheet, got {attack_sheet.size}")
 
-lines += ["};", "", "static const u8 narutoAttackFrames[2][32 * 32] = {"]
-for pose in (punch, rasengan):
+lines += ["};", "", "static const u8 narutoAttackFrames[8][32 * 32] = {"]
+for frame_index in range(8):
+    pose = attack_sheet.crop(((frame_index % 4) * 32, (frame_index // 4) * 32,
+                              (frame_index % 4 + 1) * 32, (frame_index // 4 + 1) * 32))
     pose_pixels = []
     for y in range(32):
         for x in range(32):

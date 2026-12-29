@@ -404,10 +404,15 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerM
         fillRect(screen, narutoX + 5, 109, 22, 3, RGB5(31, 18, 2));
     }
     const int jumpHeight = battleJumpTimer > 0 ? ((battleJumpTimer * (12 - battleJumpTimer) * 2) / 9) : 0;
-    // Use distinct full-body poses: a forward-driving punch and a low,
-    // aggressive Rasengan lunge. The normal right-facing frame is the recovery.
-    const int battlePose = rasenganTimer > 0 ? 13 :
-                           (attackAnimTimer > 3 && attackAnimTimer <= 7 ? 12 : 7);
+    // Play four dedicated punch frames and four dedicated Rasengan frames.
+    const int punchFrame = attackAnimTimer >= 8 ? 0 :
+                           (attackAnimTimer >= 6 ? 1 :
+                           (attackAnimTimer >= 3 ? 2 : 3));
+    const int rasenganFrame = rasenganTimer >= 8 ? 4 :
+                              (rasenganTimer >= 6 ? 5 :
+                              (rasenganTimer >= 3 ? 6 : 7));
+    const int battlePose = rasenganTimer > 0 ? 12 + rasenganFrame :
+                           (attackAnimTimer > 0 ? 12 + punchFrame : 7);
     drawNaruto(screen, narutoX, 78 - jumpHeight, battlePose);
     if (kuramaMode && attackAnimTimer > 3) {
         fillRect(screen, narutoX + 31, 82, 5, 1, RGB5(31, 23, 4));
@@ -415,32 +420,6 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerM
     }
     if (battleJumpTimer > 0)
         fillRect(screen, narutoX + 5, 111, 22, 2, RGB5(5, 7, 10));
-    if (rasenganTimer > 0) {
-        // Naruto draws the Rasengan back, then thrusts it forward as the
-        // spinning chakra sphere travels across the arena.
-        const int orbX = narutoX + 29 + (10 - rasenganTimer) * 4;
-        const int orbY = 91;
-        const u16 deepBlue = RGB5(4, 12, 25);
-        const u16 midBlue = RGB5(8, 20, 31);
-        const u16 brightBlue = RGB5(18, 28, 31);
-        // Draw a round, stepped chakra sphere one scanline at a time.
-        // Varying row widths avoid the old square-edged orb silhouette.
-        for (int row = -8; row <= 8; ++row) {
-            const int width = (row == -8 || row == 8) ? 5 :
-                              (row == -7 || row == 7) ? 9 :
-                              (row == -6 || row == 6) ? 13 :
-                              (row == -5 || row == 5) ? 15 : 17;
-            const u16 edge = (row <= -6 || row >= 6) ? deepBlue : midBlue;
-            fillRect(screen, orbX + (17 - width) / 2, orbY + row, width, 1, edge);
-        }
-        fillRect(screen, orbX + 4, orbY - 4, 9, 9, brightBlue);
-        fillRect(screen, orbX + 6, orbY - 2, 5, 5, RGB5(31, 31, 31));
-        fillRect(screen, orbX + 3, orbY - 5, 3, 2, RGB5(18, 28, 31));
-        // Fine chakra wisps trail the orb instead of chunky speed bars.
-        fillRect(screen, orbX - 5, orbY - 4, 3, 1, brightBlue);
-        fillRect(screen, orbX - 8, orbY, 4, 1, midBlue);
-        fillRect(screen, orbX - 5, orbY + 4, 3, 1, brightBlue);
-    }
     drawEnemy(screen, 178, 78, enemyType == 2 && bossPhase ? 3 : enemyType, 0, enemyAttackWindupTimer > 0);
     if (enemyAttackWindupTimer > 0) {
         const bool pulse = (enemyAttackWindupTimer / 3) & 1;
