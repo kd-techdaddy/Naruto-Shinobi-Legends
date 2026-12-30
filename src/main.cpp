@@ -365,6 +365,26 @@ static void drawNaruto(u16* screen, int x, int y, int frame)
     }
 }
 
+// Battle-only renderer: scale the dedicated action poses to a 48x48 footprint.
+// Exploration keeps its original 32x32 sprite and collision geometry.
+static void drawNarutoBattle(u16* screen, int x, int y, int frame)
+{
+    const u8* pixels = frame < 12 ? narutoFrames[frame] : narutoAttackFrames[frame - 12];
+    for (int py = 0; py < 48; ++py) {
+        const int sourceY = (py * 32) / 48;
+        for (int px = 0; px < 48; ++px) {
+            const int sourceX = (px * 32) / 48;
+            const u8 colorIndex = pixels[sourceY * 32 + sourceX];
+            if (colorIndex == 0) continue;
+            const int screenX = x + px;
+            const int screenY = y + py;
+            if (screenX < 0 || screenX >= SCREEN_WIDTH ||
+                screenY < 0 || screenY >= SCREEN_HEIGHT) continue;
+            screen[screenY * SCREEN_WIDTH + screenX] = narutoPalette[colorIndex];
+        }
+    }
+}
+
 // Draw a persistent, round Rasengan orb over Naruto's extended hand.
 // The layered circles and rotating highlights keep its shape readable on GBA.
 static void drawRasenganOrb(u16* screen, int x, int y, int phase)
@@ -438,9 +458,7 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerM
                               (rasenganTimer >= 3 ? 6 : 7));
     const int battlePose = rasenganTimer > 0 ? 12 + rasenganFrame :
                            (attackAnimTimer > 0 ? 12 + punchFrame : 7);
-    drawNaruto(screen, narutoX, 78 - jumpHeight, battlePose);
-    if (rasenganTimer > 0)
-        drawRasenganOrb(screen, narutoX + 39, 92 - jumpHeight, 10 - rasenganTimer);
+    drawNarutoBattle(screen, narutoX - 8, 62 - jumpHeight, battlePose);
     if (kuramaMode && attackAnimTimer > 3) {
         fillRect(screen, narutoX + 31, 82, 5, 1, RGB5(31, 23, 4));
         fillRect(screen, narutoX + 37, 96, 4, 1, RGB5(31, 13, 2));
