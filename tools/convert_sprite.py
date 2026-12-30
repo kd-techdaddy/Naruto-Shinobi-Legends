@@ -106,18 +106,28 @@ battle_source_frames = []
 for col in range(3):
     frame = [pixels[y][x] for y in range(64, 96) for x in range(col*32, (col+1)*32)]
     frame = [frame[y*32 + (31-x)] for y in range(32) for x in range(32)]
-    battle_source_frames.append(frame)
+    # Keep walk art at its original pixel scale, centered in the 48px cell.
+    fitted = [0] * (48 * 48)
+    for sy in range(32):
+        for sx in range(32):
+            fitted[(sy + 8) * 48 + sx + 8] = frame[sy * 32 + sx]
+    battle_source_frames.append(fitted)
 battle_source_frames.append(battle_source_frames[1])
 battle_source_frames.extend(attack_frames[:4])
 battle_source_frames.extend(attack_frames[4:8])
 
 lines += ["};", "", "static const u8 narutoBattleFrames[12][48 * 48] = {"]
 for frame in battle_source_frames:
-    enlarged = [frame[(py * 32 // 48) * 32 + (px * 32 // 48)]
-                for py in range(48) for px in range(48)]
+    if len(frame) == 1024:
+        # Keep the original 32px walk silhouette crisp; do not enlarge it.
+        fitted = [0] * (48 * 48)
+        for sy in range(32):
+            for sx in range(32):
+                fitted[(sy + 8) * 48 + sx + 8] = frame[sy * 32 + sx]
+        frame = fitted
     lines.append("    {")
     for i in range(0, 48 * 48, 48):
-        lines.append("        " + ", ".join(str(v) for v in enlarged[i:i+48]) + ",")
+        lines.append("        " + ", ".join(str(v) for v in frame[i:i+48]) + ",")
     lines.append("    },")
 lines += ["};", "", "#endif"]
 out.parent.mkdir(parents=True, exist_ok=True)
