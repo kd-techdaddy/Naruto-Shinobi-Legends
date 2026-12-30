@@ -458,7 +458,9 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerM
                               (rasenganTimer >= 3 ? 6 : 7));
     const int battlePose = rasenganTimer > 0 ? 12 + rasenganFrame :
                            (attackAnimTimer > 0 ? 12 + punchFrame : 7);
-    drawNarutoBattle(screen, narutoX - 8, 62 - jumpHeight, battlePose);
+    // Keep every battle pose at native 32x32 resolution until a true 48x48
+    // battle atlas is ready; this avoids nearest-neighbor enlargement artifacts.
+    drawNaruto(screen, narutoX, 78 - jumpHeight, battlePose);
     if (kuramaMode && attackAnimTimer > 3) {
         fillRect(screen, narutoX + 31, 82, 5, 1, RGB5(31, 23, 4));
         fillRect(screen, narutoX + 37, 96, 4, 1, RGB5(31, 13, 2));
