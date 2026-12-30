@@ -470,7 +470,14 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerM
     const int rasenganFrame = rasenganTimer >= 8 ? 8 :
                               (rasenganTimer >= 6 ? 9 :
                               (rasenganTimer >= 3 ? 10 : 11));
-    const int walkFrame = ((REG_VCOUNT / 8) & 3);
+    // Advance the walk cycle once per rendered frame, not per scanline.
+    // REG_VCOUNT changes while the screen is being drawn and can cause tearing.
+    static int walkAnimTick = 0;
+    static int walkFrame = 0;
+    if (++walkAnimTick >= 8) {
+        walkAnimTick = 0;
+        walkFrame = (walkFrame + 1) & 3;
+    }
     const int battlePose = rasenganTimer > 0 ? rasenganFrame :
                            (attackAnimTimer > 0 ? punchFrame : walkFrame);
     const int battleSpriteX = narutoX - 8;
