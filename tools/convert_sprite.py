@@ -42,7 +42,7 @@ lines = [
 ]
 for i in range(0, len(palette), 8):
     lines.append("    " + ", ".join(f"0x{v:04X}" for v in palette[i:i+8]) + ",")
-lines += ["};", "", "static const u8 narutoFrames[12][32 * 32] = {"]
+lines += ["};", "", "static const u16* narutoBattlePalette = narutoPalette;", "", "static const u8 narutoFrames[12][32 * 32] = {"]
 for row in range(4):
     for col in range(3):
         frame = [pixels[y][x] for y in range(row*32, (row+1)*32)
