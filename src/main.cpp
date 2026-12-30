@@ -365,6 +365,31 @@ static void drawNaruto(u16* screen, int x, int y, int frame)
     }
 }
 
+// Draw a persistent, round Rasengan orb over Naruto's extended hand.
+// The layered circles and rotating highlights keep its shape readable on GBA.
+static void drawRasenganOrb(u16* screen, int x, int y, int phase)
+{
+    const int radius = 7;
+    for (int dy = -radius; dy <= radius; ++dy) {
+        for (int dx = -radius; dx <= radius; ++dx) {
+            const int d2 = dx * dx + dy * dy;
+            if (d2 > radius * radius) continue;
+            u16 color = RGB5(5, 13, 28);
+            if (d2 <= 36) color = RGB5(8, 20, 31);
+            if (d2 <= 25) color = RGB5(13, 27, 31);
+            if (d2 <= 12) color = RGB5(22, 30, 31);
+            if (d2 <= 4) color = RGB5(31, 31, 31);
+            screen[(y + dy) * SCREEN_WIDTH + (x + dx)] = color;
+        }
+    }
+    // Two moving cyan glints suggest chakra rotating around the orb.
+    const int p = phase & 3;
+    const int gx = (p == 0 ? -3 : (p == 1 ? 1 : (p == 2 ? 3 : -1)));
+    const int gy = (p == 0 ? -2 : (p == 1 ? -3 : (p == 2 ? 2 : 3)));
+    fillRect(screen, x + gx, y + gy, 2, 2, RGB5(31, 31, 31));
+    fillRect(screen, x - gx - 1, y - gy, 2, 1, RGB5(20, 29, 31));
+}
+
 static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerMaxHP,
                              int chakra, int xp, int level, int enemyHP, int enemyMaxHP,
                              int enemyType, int attackAnimTimer, bool dodging, bool enemyFlash,
@@ -414,6 +439,8 @@ static void drawBattleScreen(u16* screen, int narutoX, int playerHP, int playerM
     const int battlePose = rasenganTimer > 0 ? 12 + rasenganFrame :
                            (attackAnimTimer > 0 ? 12 + punchFrame : 7);
     drawNaruto(screen, narutoX, 78 - jumpHeight, battlePose);
+    if (rasenganTimer > 0)
+        drawRasenganOrb(screen, narutoX + 39, 92 - jumpHeight, 10 - rasenganTimer);
     if (kuramaMode && attackAnimTimer > 3) {
         fillRect(screen, narutoX + 31, 82, 5, 1, RGB5(31, 23, 4));
         fillRect(screen, narutoX + 37, 96, 4, 1, RGB5(31, 13, 2));
