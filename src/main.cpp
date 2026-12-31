@@ -76,7 +76,7 @@ static void loadProgress(int& level, int& xp, int& maxHP, bool& kuramaUnlocked)
 // in the hardware palette, then draw to the hidden page and flip in VBlank.
 static u16 screenPalette[256];
 static int screenPaletteCount = 0;
-static u8 screenColorLookup[1 << 15];
+EWRAM_DATA static u8 screenColorLookup[1 << 15];
 
 static void addScreenColor(u16 color)
 {
