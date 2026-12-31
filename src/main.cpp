@@ -76,6 +76,7 @@ static void loadProgress(int& level, int& xp, int& maxHP, bool& kuramaUnlocked)
 // in the hardware palette, then draw to the hidden page and flip in VBlank.
 static u16 screenPalette[256];
 static int screenPaletteCount = 0;
+static u8 screenColorLookup[1 << 15];
 
 static void addScreenColor(u16 color)
 {
@@ -85,11 +86,12 @@ static void addScreenColor(u16 color)
         screenPalette[screenPaletteCount++] = color;
 }
 
+// Direct RGB15-to-palette lookup avoids scanning the palette for every pixel.
+static u8 screenColorLookup[1 << 15];
+
 static u8 screenColorIndex(u16 color)
 {
-    for (int i = 0; i < screenPaletteCount; ++i)
-        if (screenPalette[i] == color) return static_cast<u8>(i);
-    return 0;
+    return screenColorLookup[color & 0x7FFF];
 }
 
 static void initializeScreenPalette()
@@ -112,8 +114,10 @@ static void initializeScreenPalette()
         addScreenColor(authoredColors[i]);
     for (unsigned int i = 1; i < sizeof(narutoPalette) / sizeof(narutoPalette[0]); ++i)
         addScreenColor(narutoPalette[i]);
-    for (int i = 0; i < screenPaletteCount; ++i)
+    for (int i = 0; i < screenPaletteCount; ++i) {
+        screenColorLookup[screenPalette[i] & 0x7FFF] = static_cast<u8>(i);
         BG_PALETTE[i] = screenPalette[i];
+    }
 }
 
 static u8* beginBackPage(bool backPage)
@@ -129,11 +133,12 @@ static void presentBackPage(bool backPage)
 
 static void fillRect(u8* screen, int x, int y, int w, int h, u16 color)
 {
+    const u8 pixel = screenColorIndex(color);
     for (int py = y; py < y + h; ++py) {
         if (py < 0 || py >= SCREEN_HEIGHT) continue;
         for (int px = x; px < x + w; ++px) {
             if (px < 0 || px >= SCREEN_WIDTH) continue;
-            screen[py * SCREEN_WIDTH + px] = screenColorIndex(color);
+            screen[py * SCREEN_WIDTH + px] = pixel;
         }
     }
 }
