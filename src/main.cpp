@@ -87,7 +87,6 @@ static void addScreenColor(u16 color)
 }
 
 // Direct RGB15-to-palette lookup avoids scanning the palette for every pixel.
-static u8 screenColorLookup[1 << 15];
 
 static u8 screenColorIndex(u16 color)
 {
