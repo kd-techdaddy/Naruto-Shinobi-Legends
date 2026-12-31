@@ -164,11 +164,12 @@ static void drawLevelChar(u8* screen, int x, int y, char c, u16 color)
     else if (c == 'X') index = 16;
     else if (c == '+') index = 17;
     else return;
-    // Render each 3x5 glyph as crisp 2x2 pixels for readable GBA HUD text.
+    // Render a compact 6x5 glyph: double-width pixels stay legible without
+    // making the HUD and reward-screen lettering dominate the layout.
     for (int row = 0; row < 5; ++row)
         for (int col = 0; col < 3; ++col)
             if (glyphs[index][row] & (1 << (2 - col)))
-                fillRect(screen, x + col * 2, y + row * 2, 2, 2, color);
+                fillRect(screen, x + col * 2, y + row, 2, 1, color);
 }
 
 static void drawHPLabel(u8* screen, int hp, int maxHP)
