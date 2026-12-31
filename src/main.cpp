@@ -480,7 +480,7 @@ static void drawNarutoBattleAtlas(u8* screen, int x, int y, int frame)
             const int screenY = y + py;
             if (screenX < 0 || screenX >= SCREEN_WIDTH ||
                 screenY < 0 || screenY >= SCREEN_HEIGHT) continue;
-            screen[screenY * SCREEN_WIDTH + screenX] = narutoBattlePalette[colorIndex];
+            screen[screenY * SCREEN_WIDTH + screenX] = screenColorIndex(narutoBattlePalette[colorIndex]);
         }
     }
 }
