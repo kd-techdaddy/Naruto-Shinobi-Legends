@@ -218,13 +218,13 @@ static void drawEnemyHPLabel(u8* screen, int hp, int maxHP)
 static void drawLevelLabel(u8* screen, int level)
 {
     const u16 gold = RGB5(31, 22, 4);
-    drawLevelChar(screen, 110, 34, 'L', gold);
-    drawLevelChar(screen, 114, 34, 'V', gold);
+    drawLevelChar(screen, 104, 32, 'L', gold);
+    drawLevelChar(screen, 112, 32, 'V', gold);
     if (level >= 10) {
-        drawLevelChar(screen, 118, 34, '1', gold);
-        drawLevelChar(screen, 122, 34, '0', gold);
+        drawLevelChar(screen, 120, 32, '1', gold);
+        drawLevelChar(screen, 128, 32, '0', gold);
     } else {
-        drawLevelChar(screen, 118, 34, static_cast<char>('0' + level), gold);
+        drawLevelChar(screen, 120, 32, static_cast<char>('0' + level), gold);
     }
 }
 
@@ -605,33 +605,33 @@ static void drawVictoryRewardScreen(u8* screen, int level, int xp,
     const u16 green = RGB5(12, 31, 16);
     fillRect(screen, 86, 34, 68, 4, gold);
 
-    drawLevelChar(screen, 58, 62, 'X', white);
-    drawLevelChar(screen, 62, 62, 'P', white);
-    drawLevelChar(screen, 70, 62, '+', green);
-    drawLevelChar(screen, 76, 62, static_cast<char>('0' + (xpReward / 100) % 10), green);
-    drawLevelChar(screen, 80, 62, static_cast<char>('0' + (xpReward / 10) % 10), green);
-    drawLevelChar(screen, 84, 62, static_cast<char>('0' + xpReward % 10), green);
+    drawLevelChar(screen, 48, 58, 'X', white);
+    drawLevelChar(screen, 56, 58, 'P', white);
+    drawLevelChar(screen, 68, 58, '+', green);
+    drawLevelChar(screen, 76, 58, static_cast<char>('0' + (xpReward / 100) % 10), green);
+    drawLevelChar(screen, 84, 58, static_cast<char>('0' + (xpReward / 10) % 10), green);
+    drawLevelChar(screen, 92, 58, static_cast<char>('0' + xpReward % 10), green);
 
-    drawLevelChar(screen, 58, 78, 'X', white);
-    drawLevelChar(screen, 62, 78, 'P', white);
-    drawLevelChar(screen, 70, 78, static_cast<char>('0' + (xp / 100) % 10), white);
-    drawLevelChar(screen, 74, 78, static_cast<char>('0' + (xp / 10) % 10), white);
-    drawLevelChar(screen, 78, 78, static_cast<char>('0' + xp % 10), white);
-    drawLevelChar(screen, 83, 78, '/', white);
-    drawLevelChar(screen, 87, 78, '1', white);
-    drawLevelChar(screen, 91, 78, '0', white);
-    drawLevelChar(screen, 95, 78, '0', white);
+    drawLevelChar(screen, 48, 76, 'X', white);
+    drawLevelChar(screen, 56, 76, 'P', white);
+    drawLevelChar(screen, 68, 76, static_cast<char>('0' + (xp / 100) % 10), white);
+    drawLevelChar(screen, 76, 76, static_cast<char>('0' + (xp / 10) % 10), white);
+    drawLevelChar(screen, 84, 76, static_cast<char>('0' + xp % 10), white);
+    drawLevelChar(screen, 92, 76, '/', white);
+    drawLevelChar(screen, 100, 76, '1', white);
+    drawLevelChar(screen, 108, 76, '0', white);
+    drawLevelChar(screen, 116, 76, '0', white);
 
-    drawLevelChar(screen, 58, 94, 'L', gold);
-    drawLevelChar(screen, 62, 94, 'V', gold);
-    drawLevelChar(screen, 70, 94, static_cast<char>('0' + (level / 10) % 10), gold);
-    drawLevelChar(screen, 74, 94, static_cast<char>('0' + level % 10), gold);
+    drawLevelChar(screen, 48, 94, 'L', gold);
+    drawLevelChar(screen, 56, 94, 'V', gold);
+    drawLevelChar(screen, 68, 94, static_cast<char>('0' + (level / 10) % 10), gold);
+    drawLevelChar(screen, 76, 94, static_cast<char>('0' + level % 10), gold);
 
-    drawLevelChar(screen, 112, 94, 'H', white);
-    drawLevelChar(screen, 116, 94, 'P', white);
-    drawLevelChar(screen, 124, 94, static_cast<char>('0' + (playerMaxHP / 100) % 10), white);
-    drawLevelChar(screen, 128, 94, static_cast<char>('0' + (playerMaxHP / 10) % 10), white);
-    drawLevelChar(screen, 132, 94, static_cast<char>('0' + playerMaxHP % 10), white);
+    drawLevelChar(screen, 132, 94, 'H', white);
+    drawLevelChar(screen, 140, 94, 'P', white);
+    drawLevelChar(screen, 148, 94, static_cast<char>('0' + (playerMaxHP / 100) % 10), white);
+    drawLevelChar(screen, 156, 94, static_cast<char>('0' + (playerMaxHP / 10) % 10), white);
+    drawLevelChar(screen, 164, 94, static_cast<char>('0' + playerMaxHP % 10), white);
 
     if (leveledUp) {
         fillRect(screen, 56, 108, 128, 3, RGB5(31, 22, 4));
