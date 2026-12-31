@@ -71,19 +71,75 @@ static void loadProgress(int& level, int& xp, int& maxHP, bool& kuramaUnlocked)
     kuramaUnlocked = (saveMemory[16] == 0x4B && saveMemory[17] == 0x43);
 }
 
-static void fillRect(u16* screen, int x, int y, int w, int h, u16 color)
+
+// Mode 4 uses two 240x160 indexed-color pages. Keep all authored RGB5 colors
+// in the hardware palette, then draw to the hidden page and flip in VBlank.
+static u16 screenPalette[256];
+static int screenPaletteCount = 0;
+
+static void addScreenColor(u16 color)
+{
+    for (int i = 0; i < screenPaletteCount; ++i)
+        if (screenPalette[i] == color) return;
+    if (screenPaletteCount < 256)
+        screenPalette[screenPaletteCount++] = color;
+}
+
+static u8 screenColorIndex(u16 color)
+{
+    for (int i = 0; i < screenPaletteCount; ++i)
+        if (screenPalette[i] == color) return static_cast<u8>(i);
+    return 0;
+}
+
+static void initializeScreenPalette()
+{
+    static const u16 authoredColors[] = {
+    0x5FB7, 0x7F0C, 0x4A9F, 0x12DF, 0x0CEC, 0x1573, 0x1DF8, 0x316A,
+    0x460F, 0x5ED5, 0x1985, 0x21E7, 0x154D, 0x19F9, 0x26BF, 0x1152,
+    0x373F, 0x4A73, 0x56F8, 0x31AD, 0x3E11, 0x67BF, 0x111F, 0x2257,
+    0x0467, 0x2B1F, 0x4DA8, 0x32C9, 0x30B2, 0x5252, 0x332F, 0x3559,
+    0x4AD9, 0x37F9, 0x231F, 0x08FF, 0x133F, 0x091F, 0x2096, 0x2BFF,
+    0x0CBC, 0x11FF, 0x4BFF, 0x137F, 0x125F, 0x1443, 0x1462, 0x6718,
+    0x191F, 0x33B5, 0x37F8, 0x71A5, 0x7E88, 0x7F6D, 0x7FD6, 0x7FFF,
+    0x7FB4, 0x34E5, 0x458A, 0x3A32, 0x1062, 0x22E3, 0x33A8, 0x0C79,
+    0x14FF, 0x27AC, 0x129F, 0x7E27, 0x0A5F, 0x05BF, 0x12FF, 0x09BF,
+    0x28E5, 0x0CBF, 0x0D5F, 0x16DF, 0x087F, 0x0F1F, 0x3F1A, 0x7E4A,
+    0x10BF, 0x0C7F, 0x22C4, 0x3BEC, 0x1096, 0x211F, 0x2103, 0x2A25,
+    0x36E8, 0x3378, 0x233F, 0x67BB, 0x43EC, 0x0841, 0x0C78, 0x0F3F,
+    };
+    for (unsigned int i = 0; i < sizeof(authoredColors) / sizeof(authoredColors[0]); ++i)
+        addScreenColor(authoredColors[i]);
+    for (unsigned int i = 1; i < sizeof(narutoPalette) / sizeof(narutoPalette[0]); ++i)
+        addScreenColor(narutoPalette[i]);
+    for (int i = 0; i < screenPaletteCount; ++i)
+        BG_PALETTE[i] = screenPalette[i];
+}
+
+static u8* beginBackPage(bool backPage)
+{
+    return reinterpret_cast<u8*>(VRAM) + (backPage ? 0xA000 : 0);
+}
+
+static void presentBackPage(bool backPage)
+{
+    VBlankIntrWait();
+    REG_DISPCNT = MODE_4 | BG2_ENABLE | (backPage ? 0 : BACKBUFFER);
+}
+
+static void fillRect(u8* screen, int x, int y, int w, int h, u16 color)
 {
     for (int py = y; py < y + h; ++py) {
         if (py < 0 || py >= SCREEN_HEIGHT) continue;
         for (int px = x; px < x + w; ++px) {
             if (px < 0 || px >= SCREEN_WIDTH) continue;
-            screen[py * SCREEN_WIDTH + px] = color;
+            screen[py * SCREEN_WIDTH + px] = screenColorIndex(color);
         }
     }
 }
 
 // Compact 3x5 pixel lettering for the level label.
-static void drawLevelChar(u16* screen, int x, int y, char c, u16 color)
+static void drawLevelChar(u8* screen, int x, int y, char c, u16 color)
 {
     static const u8 glyphs[18][5] = {
         { 7, 5, 5, 5, 7 }, { 2, 6, 2, 2, 7 }, { 7, 1, 7, 4, 7 },
@@ -360,7 +416,7 @@ static void drawNaruto(u16* screen, int x, int y, int frame)
             const int screenY = y + py;
             if (screenX < 0 || screenX >= SCREEN_WIDTH ||
                 screenY < 0 || screenY >= SCREEN_HEIGHT) continue;
-            screen[screenY * SCREEN_WIDTH + screenX] = narutoPalette[colorIndex];
+            screen[screenY * SCREEN_WIDTH + screenX] = screenColorIndex(narutoPalette[colorIndex]);
         }
     }
 }
@@ -399,7 +455,7 @@ static void drawRasenganOrb(u16* screen, int x, int y, int phase)
             if (d2 <= 25) color = RGB5(13, 27, 31);
             if (d2 <= 12) color = RGB5(22, 30, 31);
             if (d2 <= 4) color = RGB5(31, 31, 31);
-            screen[(y + dy) * SCREEN_WIDTH + (x + dx)] = color;
+            screen[(y + dy) * SCREEN_WIDTH + (x + dx)] = screenColorIndex(color);
         }
     }
     // Two moving cyan glints suggest chakra rotating around the orb.
@@ -584,8 +640,10 @@ int main()
 {
     irqInit();
     irqEnable(IRQ_VBLANK);
-    REG_DISPCNT = MODE_3 | BG2_ENABLE;
-    u16* const screen = reinterpret_cast<u16*>(VRAM);
+    initializeScreenPalette();
+    bool backPage = true;
+    REG_DISPCNT = MODE_4 | BG2_ENABLE | BACKBUFFER;
+    u8* screen = beginBackPage(backPage);
 
     int playerX = 104;
     int playerY = 64;
@@ -758,7 +816,6 @@ int main()
                 enemyReengageCooldown = 90;
             }
 
-            VBlankIntrWait();
             if (enemyHP <= 0) {
                 drawVictoryRewardScreen(screen, level, xp, playerMaxHP, leveledUpThisBattle, currentXPReward);
             } else {
@@ -766,6 +823,9 @@ int main()
                                  enemyHP, enemyMaxHP, enemyType, attackFlashTimer, dodgeFlashTimer > 0,
                                  enemyAttackFlashTimer > 0, rasenganTimer, battleJumpTimer, enemyAttackWindupTimer, kuramaMode, bossWarningTimer > 0, enemyType == 2 && enemyHP * 2 <= enemyMaxHP, enemyType == 2 && enemyHP * 5 <= enemyMaxHP);
             }
+            presentBackPage(backPage);
+            backPage = !backPage;
+            screen = beginBackPage(backPage);
             continue;
         }
 
@@ -811,9 +871,11 @@ int main()
             dodgeFlashTimer = 0;
             bossSpecialTimer = 180;
             bossWarningTimer = 0;
-            VBlankIntrWait();
             drawBattleScreen(screen, battleNarutoX, playerHP, playerMaxHP, chakra, xp, level,
                              enemyHP, enemyMaxHP, enemyType, false, false, false, 0, 0, 0, false, false, false, false);
+            presentBackPage(backPage);
+            backPage = !backPage;
+            screen = beginBackPage(backPage);
             continue;
         }
 
@@ -907,7 +969,6 @@ int main()
         }
 
         const int frame = facing * 3 + walkFrame;
-        VBlankIntrWait();
         drawBattlefield(screen, woodenBarrierHits, woodHitFlash, woodBreakTimer);
         fillRect(screen, 8, 8, 66, 7, RGB5(1, 2, 2));
         fillRect(screen, 10, 10, 62, 3, RGB5(24, 3, 3));
@@ -923,6 +984,9 @@ int main()
             fillRect(screen, 54, 34, 25, 2, RGB5(31, 22, 4));
         if (explorationJumpTimer > 0)
             fillRect(screen, playerX + 5, playerY + 29, 22, 2, RGB5(5, 7, 10));
+        presentBackPage(backPage);
+        backPage = !backPage;
+        screen = beginBackPage(backPage);
     }
     return 0;
 }
