@@ -164,54 +164,55 @@ static void drawLevelChar(u8* screen, int x, int y, char c, u16 color)
     else if (c == 'X') index = 16;
     else if (c == '+') index = 17;
     else return;
+    // Render each 3x5 glyph as crisp 2x2 pixels for readable GBA HUD text.
     for (int row = 0; row < 5; ++row)
         for (int col = 0; col < 3; ++col)
             if (glyphs[index][row] & (1 << (2 - col)))
-                fillRect(screen, x + col, y + row, 1, 1, color);
+                fillRect(screen, x + col * 2, y + row * 2, 2, 2, color);
 }
 
 static void drawHPLabel(u8* screen, int hp, int maxHP)
 {
     const u16 color = RGB5(23, 29, 23);
-    drawLevelChar(screen, 12, 43, 'H', color);
-    drawLevelChar(screen, 16, 43, 'P', color);
+    drawLevelChar(screen, 12, 40, 'H', color);
+    drawLevelChar(screen, 20, 40, 'P', color);
     const int current = hp < 0 ? 0 : hp;
-    drawLevelChar(screen, 22, 43, static_cast<char>('0' + (current / 100) % 10), color);
-    drawLevelChar(screen, 26, 43, static_cast<char>('0' + (current / 10) % 10), color);
-    drawLevelChar(screen, 30, 43, static_cast<char>('0' + current % 10), color);
-    drawLevelChar(screen, 35, 43, '/', color);
-    drawLevelChar(screen, 39, 43, static_cast<char>('0' + (maxHP / 100) % 10), color);
-    drawLevelChar(screen, 43, 43, static_cast<char>('0' + (maxHP / 10) % 10), color);
-    drawLevelChar(screen, 47, 43, static_cast<char>('0' + maxHP % 10), color);
+    drawLevelChar(screen, 28, 40, static_cast<char>('0' + (current / 100) % 10), color);
+    drawLevelChar(screen, 36, 40, static_cast<char>('0' + (current / 10) % 10), color);
+    drawLevelChar(screen, 44, 40, static_cast<char>('0' + current % 10), color);
+    drawLevelChar(screen, 52, 40, '/', color);
+    drawLevelChar(screen, 60, 40, static_cast<char>('0' + (maxHP / 100) % 10), color);
+    drawLevelChar(screen, 68, 40, static_cast<char>('0' + (maxHP / 10) % 10), color);
+    drawLevelChar(screen, 76, 40, static_cast<char>('0' + maxHP % 10), color);
 }
 
 static void drawChakraLabel(u8* screen, int chakra)
 {
     const u16 color = RGB5(12, 24, 31);
     const int current = chakra < 0 ? 0 : (chakra > 100 ? 100 : chakra);
-    drawLevelChar(screen, 54, 43, 'C', color);
-    drawLevelChar(screen, 59, 43, static_cast<char>('0' + (current / 100) % 10), color);
-    drawLevelChar(screen, 63, 43, static_cast<char>('0' + (current / 10) % 10), color);
-    drawLevelChar(screen, 67, 43, static_cast<char>('0' + current % 10), color);
-    drawLevelChar(screen, 72, 43, '/', color);
-    drawLevelChar(screen, 77, 43, '1', color);
-    drawLevelChar(screen, 81, 43, '0', color);
-    drawLevelChar(screen, 85, 43, '0', color);
+    drawLevelChar(screen, 104, 40, 'C', color);
+    drawLevelChar(screen, 112, 40, static_cast<char>('0' + (current / 100) % 10), color);
+    drawLevelChar(screen, 120, 40, static_cast<char>('0' + (current / 10) % 10), color);
+    drawLevelChar(screen, 128, 40, static_cast<char>('0' + current % 10), color);
+    drawLevelChar(screen, 136, 40, '/', color);
+    drawLevelChar(screen, 144, 40, '1', color);
+    drawLevelChar(screen, 152, 40, '0', color);
+    drawLevelChar(screen, 160, 40, '0', color);
 }
 
 static void drawEnemyHPLabel(u8* screen, int hp, int maxHP)
 {
     const u16 color = RGB5(31, 20, 18);
     const int current = hp < 0 ? 0 : hp;
-    drawLevelChar(screen, 168, 24, 'H', color);
-    drawLevelChar(screen, 172, 24, 'P', color);
-    drawLevelChar(screen, 178, 24, static_cast<char>('0' + (current / 100) % 10), color);
-    drawLevelChar(screen, 182, 24, static_cast<char>('0' + (current / 10) % 10), color);
-    drawLevelChar(screen, 186, 24, static_cast<char>('0' + current % 10), color);
-    drawLevelChar(screen, 191, 24, '/', color);
-    drawLevelChar(screen, 195, 24, static_cast<char>('0' + (maxHP / 100) % 10), color);
-    drawLevelChar(screen, 199, 24, static_cast<char>('0' + (maxHP / 10) % 10), color);
-    drawLevelChar(screen, 203, 24, static_cast<char>('0' + maxHP % 10), color);
+    drawLevelChar(screen, 164, 28, 'H', color);
+    drawLevelChar(screen, 172, 28, 'P', color);
+    drawLevelChar(screen, 180, 28, static_cast<char>('0' + (current / 100) % 10), color);
+    drawLevelChar(screen, 188, 28, static_cast<char>('0' + (current / 10) % 10), color);
+    drawLevelChar(screen, 196, 28, static_cast<char>('0' + current % 10), color);
+    drawLevelChar(screen, 204, 28, '/', color);
+    drawLevelChar(screen, 212, 28, static_cast<char>('0' + (maxHP / 100) % 10), color);
+    drawLevelChar(screen, 220, 28, static_cast<char>('0' + (maxHP / 10) % 10), color);
+    drawLevelChar(screen, 228, 28, static_cast<char>('0' + maxHP % 10), color);
 }
 
 static void drawLevelLabel(u8* screen, int level)
@@ -735,11 +736,11 @@ int main()
                     kuramaTimer = 300;
                 }
                 if (keys & KEY_LEFT) {
-                    battleNarutoX -= 4;
+                    battleNarutoX -= 2;
                     if (battleNarutoX < 8) battleNarutoX = 8;
                 }
                 if (keys & KEY_RIGHT) {
-                    battleNarutoX += 4;
+                    battleNarutoX += 2;
                     if (battleNarutoX > 136) battleNarutoX = 136;
                 }
                 if ((pressed & KEY_A) && attackCooldown == 0 &&
@@ -922,12 +923,12 @@ int main()
             int moveX = 0;
             int moveY = 0;
             if (dx * dx + dy * dy < 80 * 80) {
-                if (dx > 3) moveX = 5;
-                else if (dx < -3) moveX = -5;
-                if (dy > 3) moveY = 5;
-                else if (dy < -3) moveY = -5;
+                if (dx > 3) moveX = 3;
+                else if (dx < -3) moveX = -3;
+                if (dy > 3) moveY = 3;
+                else if (dy < -3) moveY = -3;
             } else {
-                moveX = enemyPatrolDirection * 3;
+                moveX = enemyPatrolDirection * 2;
             }
 
             const int candidateX = enemyX + moveX;
@@ -946,16 +947,16 @@ int main()
         }
 
         int nextX = playerX;
-        if (keys & KEY_LEFT)  { nextX -= 4; facing = 1; }
-        if (keys & KEY_RIGHT) { nextX += 4; facing = 2; }
+        if (keys & KEY_LEFT)  { nextX -= 2; facing = 1; }
+        if (keys & KEY_RIGHT) { nextX += 2; facing = 2; }
         if (nextX < 0) nextX = 0;
         if (nextX > SCREEN_WIDTH - 32) nextX = SCREEN_WIDTH - 32;
         if ((explorationJumpTimer > 0 || !overlapsObstacle(nextX, playerY)) &&
             !overlapsEnemy(nextX, playerY, enemyX, enemyY)) playerX = nextX;
 
         int nextY = playerY;
-        if (keys & KEY_UP)   { nextY -= 4; facing = 3; }
-        if (keys & KEY_DOWN) { nextY += 4; facing = 0; }
+        if (keys & KEY_UP)   { nextY -= 2; facing = 3; }
+        if (keys & KEY_DOWN) { nextY += 2; facing = 0; }
         if (nextY < 0) nextY = 0;
         if (nextY > SCREEN_HEIGHT - 32) nextY = SCREEN_HEIGHT - 32;
         if ((explorationJumpTimer > 0 || !overlapsObstacle(playerX, nextY)) &&
