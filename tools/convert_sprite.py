@@ -47,8 +47,6 @@ for row in range(4):
     for col in range(3):
         frame = [pixels[y][x] for y in range(row*32, (row+1)*32)
                  for x in range(col*32, (col+1)*32)]
-        if row == 2:
-            frame = [frame[y*32 + (31-x)] for y in range(32) for x in range(32)]
         lines.append("    {")
         for i in range(0, 1024, 32):
             lines.append("        " + ", ".join(str(v) for v in frame[i:i+32]) + ",")
@@ -105,7 +103,6 @@ for frame_index in range(8):
 battle_source_frames = []
 for col in range(3):
     frame = [pixels[y][x] for y in range(64, 96) for x in range(col*32, (col+1)*32)]
-    frame = [frame[y*32 + (31-x)] for y in range(32) for x in range(32)]
     # Keep walk art at its original pixel scale, centered in the 48px cell.
     fitted = [0] * (48 * 48)
     for sy in range(32):
