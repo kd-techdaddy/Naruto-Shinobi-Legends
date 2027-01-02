@@ -974,9 +974,10 @@ int main()
             walkFrame = 1;
         }
 
-        // The right-facing atlas row is mirrored, so play its three-step cycle in reverse order.
-        const int directionalWalkFrame = (facing == 2) ? (2 - walkFrame) : walkFrame;
-        const int frame = facing * 3 + directionalWalkFrame;
+        // All directional atlas rows use the same chronological walk-cycle order.
+        // The right-facing pixels are mirrored by the converter; reversing the
+        // frame order here makes Naruto appear to moonwalk.
+        const int frame = facing * 3 + walkFrame;
         drawBattlefield(screen, woodenBarrierHits, woodHitFlash, woodBreakTimer);
         fillRect(screen, 8, 8, 66, 7, RGB5(1, 2, 2));
         fillRect(screen, 10, 10, 62, 3, RGB5(24, 3, 3));
