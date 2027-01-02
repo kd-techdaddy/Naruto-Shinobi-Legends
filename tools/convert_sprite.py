@@ -45,8 +45,12 @@ for i in range(0, len(palette), 8):
 lines += ["};", "", "static const u16* narutoBattlePalette = narutoPalette;", "", "static const u8 narutoFrames[12][32 * 32] = {"]
 for row in range(4):
     for col in range(3):
+        # Mirroring a left-facing cycle reverses its apparent travel direction.
+        # Reverse the source frame order as well as flipping each frame so the
+        # right-facing feet continue moving forward instead of moonwalking.
+        source_col = 2 - col if row == 2 else col
         frame = [pixels[y][x] for y in range(row*32, (row+1)*32)
-                 for x in range(col*32, (col+1)*32)]
+                 for x in range(source_col*32, (source_col+1)*32)]
         if row == 2:
             frame = [frame[y*32 + (31-x)] for y in range(32) for x in range(32)]
         lines.append("    {")
