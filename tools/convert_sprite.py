@@ -2,7 +2,7 @@
 from PIL import Image
 from pathlib import Path
 
-source = Path("assets/sprites/naruto_walk_12frame_96x128_indexed.png")
+source = Path("assets/naruto_war_arc_32x32_walk_atlas.png")
 out = Path("include/naruto_sprite.h")
 im = Image.open(source).convert("RGBA")
 if im.size != (96, 128):
